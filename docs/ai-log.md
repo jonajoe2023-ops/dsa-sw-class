@@ -106,6 +106,14 @@ What I changed: I reviewed the file and confirmed that no external dependencies 
 - **What came back:** Copilot updated the README to reflect the script's 100,000 bookings and 10,000 repeated lookups.
 - **What was wrong (or "nothing"):** The README previously described 500 lookups and referred to an outdated variable name.
 - **What I changed:** I reviewed the update and confirmed that only `README.md` was modified.
+
+### Prompt 14: Correcting README repository instructions
+
+- **What I asked:** I asked Copilot to update the README cloning instructions to point to my personal GitHub repository instead of the lecturer's original repository.
+- **What came back:** The README clone command and folder name were updated to use `https://github.com/jonajoe2023-ops/dsa-sw-class.git` and `dsa-sw-class`.
+- **What was wrong:** The original cloning instructions pointed to the lecturer's repository.
+- **What I changed:** I reviewed the README diff and confirmed that only the two repository instructions were changed. I committed and pushed the correction.
+
 ## Build 2
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
