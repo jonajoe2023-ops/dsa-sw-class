@@ -1,6 +1,7 @@
 import { DomainError } from "./errors.js";
 import { newId, newReference } from "./ids.js";
 import { WaitlistQueue } from "./waitlistQueue.js";
+import { parseIsoDate } from "./dates.js";
 
 function requireObject(value, fieldName) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
@@ -65,10 +66,13 @@ export function createEvent(store, eventDetails) {
   requireNonEmptyString(eventDetails.title, "title");
   requireNonEmptyString(eventDetails.city, "city");
   requireNonEmptyString(eventDetails.venue, "venue");
-  requireNonEmptyString(eventDetails.date, "date");
+  if (parseIsoDate(eventDetails.date) === null) {
+    throw new DomainError("date must be a valid ISO date", "VALIDATION");
+  }
 
   const event = {
     id: newId(),
+    status: "DRAFT",
     title: eventDetails.title,
     city: eventDetails.city,
     venue: eventDetails.venue,
@@ -96,6 +100,9 @@ export function addTier(store, eventId, tierDetails) {
     capacity: tierDetails.capacity,
     sold: 0,
     waitlist: new WaitlistQueue(),
+    get seatsLeft() {
+      return this.capacity - this.sold;
+    },
   };
 
   event.tiers.set(tier.id, tier);
@@ -125,6 +132,7 @@ export function bookTickets(store, eventId, tierId, ticketCount) {
     tierId,
     ticketCount,
     totalPriceKobo: tier.priceKobo * ticketCount,
+    status: "PENDING",
     cancelled: false,
   };
 
@@ -191,4 +199,66 @@ export function joinWaitlist(store, eventId, tierId, customer) {
 
   tier.waitlist.enqueue(waitlistEntry);
   return waitlistEntry;
+}
+
+export function publishEvent(store, eventId) {
+  requireObject(store, "store");
+  const event = findEvent(store, eventId);
+
+  if (event.tiers.size === 0) {
+    throw new DomainError(
+      "An event must have at least one ticket tier before publishing",
+      "INVALID_STATE",
+    );
+  }
+
+  event.status = "PUBLISHED";
+  return event;
+}
+
+export function unpublishEvent(store, eventId) {
+  requireObject(store, "store");
+  const event = findEvent(store, eventId);
+  event.status = "DRAFT";
+  return event;
+}
+
+export function listEventSummaries(store, options = {}) {
+  requireObject(store, "store");
+  requireObject(options, "options");
+
+  const { publishedOnly = true } = options;
+  if (typeof publishedOnly !== "boolean") {
+    throw new DomainError("publishedOnly must be a boolean", "VALIDATION");
+  }
+
+  if (!(store.events instanceof Map)) {
+    throw new DomainError("store.events must be a Map", "VALIDATION");
+  }
+
+  const summaries = [];
+  for (const event of store.events.values()) {
+    if (publishedOnly && event.status !== "PUBLISHED") {
+      continue;
+    }
+
+    summaries.push({
+      id: event.id,
+      title: event.title,
+      city: event.city,
+      venue: event.venue,
+      date: event.date,
+      status: event.status,
+      tiers: Array.from(event.tiers.values(), (tier) => ({
+        id: tier.id,
+        name: tier.name,
+        priceKobo: tier.priceKobo,
+        capacity: tier.capacity,
+        sold: tier.sold,
+        seatsLeft: tier.seatsLeft,
+      })),
+    });
+  }
+
+  return summaries;
 }

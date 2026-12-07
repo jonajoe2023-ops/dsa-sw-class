@@ -118,15 +118,17 @@ What I changed: I reviewed the file and confirmed that no external dependencies 
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
 
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+- **What I asked:** Implement Build 2 from `docs/build-2.md`, including stable merge sort, event publishing and summaries, pure event search/filter/sort functions, and tests for the documented acceptance criteria.
+- **What came back:** Added `sorting.js`, `dates.js` and `eventSearch.js`; extended `inventory.js` with draft/published state, publishing/unpublishing and event summaries; added Build 2 tests; and recorded the provided S04 acceptance criteria in `docs/build-2.md`.
+- **What was wrong (or "nothing"):** The S04 acceptance-criteria section was blank in the supplied Build 2 document, so I asked for the three class-written criteria before implementing. The prompt names the price filter `maxPriceCents`, while the existing platform stores prices as `priceKobo`; the filter treats both as integer minor-unit values and compares the supplied limit directly with `priceKobo`.
+- **What I changed:** Implemented the documented Build 2 behavior and added tests for S02, S03, S04, S05 and S06, including stable sorting, empty inputs and input immutability. `npm test` passed all 42 tests. `npm run demo` and `npm run benchmark` also completed successfully; the benchmark verified identical results and measured `Map.get()` at 0.657 ms and `Array.find()` at 10,440.584 ms.
 
 ### Prompt 2:
 
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+- **What I asked:** Review Build 2's maximum-price filter against its documented `maxPriceCents` option and Build 1's `priceKobo` convention, add an exact-boundary test, check for environment secrets, and run the requested verification commands.
+- **What came back:** The documented `maxPriceCents` option remains unchanged and is compared directly to stored `priceKobo` integer values without conversion. Added coverage confirming a cheapest tier exactly equal to the maximum is included. Scanned `docs/hoppscotch/local.environment.json` without printing values; no populated secret-marked or credential-named fields were found.
+- **What was wrong (or "nothing"):** The spec's `maxPriceCents` name conflicts with the platform's `priceKobo` convention. No currency conversion or requirement change was specified, so the semantic unit mismatch cannot be resolved beyond retaining the documented option name and direct minor-unit comparison.
+- **What I changed:** Made the implementation's numeric comparison explicit, added the exact-boundary test, and ran `npm test` (43 passed, 0 failed), `npm run demo` (passed), `npm run benchmark` (passed; Map 0.291 ms, Array 11,474.556 ms), and `git diff --check` (passed).
 
 ## Build 3
 
