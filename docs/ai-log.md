@@ -138,6 +138,13 @@ What I changed: I reviewed the file and confirmed that no external dependencies 
 - **What came back:** A layered architecture document, explicit booking transitions, static-file HTTP server, `/health` route, startup configuration, and `node:test` coverage.
 - **What was wrong (or "nothing"):** The first server draft relied on an implicit response/request property for HEAD handling and had redundant error-status logic; both were simplified. Added a regression test proving static requests cannot escape `public/`.
 
+### Prompt 2: Implementing Build 3 on the build-3 branch
+
+- **What I asked:** Implement every Build 3 deliverable from its specification while preserving Builds 1 and 2, adding and running the required tests, and not starting Build 4.
+- **What came back:** Added the booking state machine, parameterized router, Node HTTP server, validated port configuration, startup script, architecture diagrams, a public landing page and Build 3 tests.
+- **What was wrong (or "nothing"):** The starting branch contained the Build 1 and Build 2 implementation but none of the Build 3 server or state-machine files. Review tightened path containment for Windows separators, rejected an empty `PORT` value rather than treating it as port zero, and replaced an unguarded static-file stream with a file read whose failures use the server's normal error handling.
+- **What I changed:** Added those safeguards and ran `npm test`; all 52 tests passed, including the state transitions, router matching, real `/health` request, static-file traversal rejection, malformed JSON response shape, and error responses without stack traces.
+
 ## Build 4
 
 ### Prompt 1: Build 4 prompt (docs/build-4.md)
