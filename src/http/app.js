@@ -2,7 +2,8 @@ import { readFile, realpath, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { DomainError } from "../domain/errors.js";
-import { createRouter } from "./router.js";
+import { createApiRouter } from "./routes.js";
+import { openApiDocument } from "./openapi.js";
 
 const CONTENT_TYPES = new Map([
   [".css", "text/css; charset=utf-8"],
@@ -30,12 +31,16 @@ function sendError(response, statusCode, code, message) {
 
 function errorResponse(error) {
   if (error instanceof DomainError) {
-    const statusCode =
-      error.code === "NOT_FOUND"
-        ? 404
-        : error.code === "INVALID_TRANSITION"
-          ? 409
-          : 400;
+    const statusByCode = {
+      UNAUTHENTICATED: 401,
+      PAYMENT_DECLINED: 402,
+      FORBIDDEN: 403,
+      NOT_FOUND: 404,
+      SOLD_OUT: 409,
+      INVALID_STATE: 409,
+      INVALID_TRANSITION: 409,
+    };
+    const statusCode = statusByCode[error.code] ?? 400;
     return { statusCode, code: error.code, message: error.message };
   }
 
@@ -151,9 +156,10 @@ async function serveStaticFile(request, response, pathname, publicDirectory) {
 
 export function createApp({
   publicDir = resolve(process.cwd(), "public"),
-  router = createRouter(),
+  router,
 } = {}) {
   const publicDirectory = resolve(publicDir);
+  const apiRouter = router ?? createApiRouter();
 
   return createServer(async (request, response) => {
     try {
@@ -165,9 +171,19 @@ export function createApp({
         return;
       }
 
+      if (pathname === "/openapi.json" && request.method === "GET") {
+        sendJson(response, 200, openApiDocument);
+        return;
+      }
+
+      if (pathname === "/docs" && request.method === "GET") {
+        await serveStaticFile(request, response, "/docs.html", await realpath(publicDirectory));
+        return;
+      }
+
       if (pathname === "/api" || pathname.startsWith("/api/")) {
         const body = await readJsonBody(request);
-        const matchedRoute = router.match(request.method, pathname);
+        const matchedRoute = apiRouter.match(request.method, pathname);
         if (!matchedRoute) {
           sendError(response, 404, "NOT_FOUND", "API route not found");
           return;
@@ -182,7 +198,16 @@ export function createApp({
         });
 
         if (!response.writableEnded && result !== undefined) {
-          sendJson(response, 200, result);
+          if (
+            typeof result === "object" &&
+            result !== null &&
+            Number.isInteger(result.statusCode) &&
+            Object.hasOwn(result, "body")
+          ) {
+            sendJson(response, result.statusCode, result.body);
+          } else {
+            sendJson(response, 200, result);
+          }
         }
         return;
       }

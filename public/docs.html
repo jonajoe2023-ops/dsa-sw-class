@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Event Ticketing API</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 70rem; padding: 0 1rem; color: #17212b; }
+      h1 { margin-bottom: .25rem; }
+      .operation { border: 1px solid #d5dce3; border-radius: .5rem; margin: 1rem 0; padding: 1rem; }
+      .method { display: inline-block; font-weight: 700; min-width: 4rem; }
+      label { display: block; margin-top: .75rem; }
+      input, textarea, button { font: inherit; max-width: 100%; padding: .45rem; }
+      textarea { display: block; width: min(45rem, 95%); min-height: 6rem; }
+      pre { background: #f2f5f7; overflow-wrap: anywhere; padding: .75rem; white-space: pre-wrap; }
+      .response { margin-top: .75rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Event Ticketing API</h1>
+    <p>Build 4 runs in memory. Payments are simulated; use <code>tok_success</code> or <code>tok_declined</code>, never card details.</p>
+    <p><a href="/openapi.json">OpenAPI JSON</a></p>
+    <main id="operations"></main>
+    <script type="module" src="/docs.js"></script>
+  </body>
+</html>
