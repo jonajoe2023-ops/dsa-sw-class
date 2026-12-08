@@ -1,0 +1,633 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { request } from "node:http";
+import { once } from "node:events";
+import { createApp } from "../src/http/app.js";
+import { createApiRouter } from "../src/http/routes.js";
+import { createMemoryRepository } from "../src/repositories/memory.js";
+
+async function withServer(server, run) {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+
+  try {
+    await run(`http://127.0.0.1:${address.port}`);
+  } finally {
+    server.close();
+    await once(server, "close");
+  }
+}
+
+function send(url, { method = "GET", userId, body, rawBody } = {}) {
+  return new Promise((resolve, reject) => {
+    const parsedUrl = new URL(url);
+    const headers = {};
+    if (userId !== undefined) headers["x-user-id"] = userId;
+    if (body !== undefined || rawBody !== undefined) {
+      headers["content-type"] = "application/json";
+    }
+
+    const outgoing = request(
+      {
+        hostname: parsedUrl.hostname,
+        port: parsedUrl.port,
+        path: `${parsedUrl.pathname}${parsedUrl.search}`,
+        method,
+        headers,
+      },
+      (incoming) => {
+        const chunks = [];
+        incoming.on("data", (chunk) => chunks.push(chunk));
+        incoming.on("end", () => {
+          const text = Buffer.concat(chunks).toString("utf8");
+          let responseBody = text;
+          if (text !== "") {
+            try {
+              responseBody = JSON.parse(text);
+            } catch {
+              responseBody = text;
+            }
+          } else {
+            responseBody = null;
+          }
+          resolve({
+            status: incoming.statusCode,
+            body: responseBody,
+          });
+        });
+      },
+    );
+    outgoing.on("error", reject);
+    if (rawBody !== undefined) outgoing.write(rawBody);
+    else if (body !== undefined) outgoing.write(JSON.stringify(body));
+    outgoing.end();
+  });
+}
+
+function assertError(result, status, code) {
+  assert.equal(result.status, status);
+  assert.equal(typeof result.body.error.message, "string");
+  assert.equal(result.body.error.code, code);
+  assert.deepEqual(Object.keys(result.body.error).sort(), ["code", "message"]);
+}
+
+test("event and tier endpoints validate input, ownership, publishing and discovery", async () => {
+  const repository = createMemoryRepository();
+  const server = createApp({ router: createApiRouter({ repository }) });
+
+  await withServer(server, async (baseUrl) => {
+    const unauthenticated = await send(`${baseUrl}/api/events`, {
+      method: "POST",
+      body: {
+        title: "Meetup",
+        city: "Lagos",
+        venue: "Hall",
+        startsAt: "2026-12-05T17:00:00Z",
+      },
+    });
+    assertError(unauthenticated, 401, "UNAUTHENTICATED");
+
+    for (const invalidInput of [
+      { title: "", city: "Lagos", venue: "Hall", startsAt: "2026-12-05" },
+      { title: "Meetup", city: " ", venue: "Hall", startsAt: "2026-12-05" },
+      { title: "Meetup", city: "Lagos", venue: "Hall", startsAt: "2026-02-30" },
+    ]) {
+      assertError(
+        await send(`${baseUrl}/api/events`, {
+          method: "POST",
+          userId: "organizer-1",
+          body: invalidInput,
+        }),
+        400,
+        "VALIDATION",
+      );
+    }
+    assert.equal((await repository.listEvents()).length, 0);
+
+    const created = await send(`${baseUrl}/api/events`, {
+      method: "POST",
+      userId: "organizer-1",
+      body: {
+        title: "Lagos Tech Meetup",
+        city: "Lagos",
+        venue: "Landmark Centre",
+        startsAt: "2026-12-05T17:00:00Z",
+      },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.status, "draft");
+    assert.equal(created.body.startsAt, "2026-12-05T17:00:00Z");
+    assert.equal(created.body.tiers.length, 0);
+    const eventId = created.body.id;
+    assert.deepEqual((await send(`${baseUrl}/api/events`)).body.events, []);
+
+    assertError(
+      await send(`${baseUrl}/api/events/${eventId}/tiers`, {
+        method: "POST",
+        userId: "organizer-2",
+        body: { name: "General", priceCents: 500000, capacity: 100 },
+      }),
+      403,
+      "FORBIDDEN",
+    );
+    assertError(
+      await send(`${baseUrl}/api/events/missing/tiers`, {
+        method: "POST",
+        userId: "organizer-1",
+        body: { name: "General", priceCents: 500000, capacity: 100 },
+      }),
+      404,
+      "NOT_FOUND",
+    );
+    assertError(
+      await send(`${baseUrl}/api/events/${eventId}/tiers`, {
+        method: "POST",
+        userId: "organizer-1",
+        body: { name: "General", priceCents: 19.99, capacity: 100 },
+      }),
+      400,
+      "VALIDATION",
+    );
+    assertError(
+      await send(`${baseUrl}/api/events/${eventId}/tiers`, {
+        method: "POST",
+        userId: "organizer-1",
+        body: { name: "General", priceCents: 500000, capacity: 0 },
+      }),
+      400,
+      "VALIDATION",
+    );
+    assertError(
+      await send(`${baseUrl}/api/events/${eventId}/publish`, {
+        method: "POST",
+        userId: "organizer-1",
+      }),
+      409,
+      "INVALID_STATE",
+    );
+
+    const tierResult = await send(`${baseUrl}/api/events/${eventId}/tiers`, {
+      method: "POST",
+      userId: "organizer-1",
+      body: { name: "General", priceCents: 500000, capacity: 100 },
+    });
+    assert.equal(tierResult.status, 201);
+    assert.deepEqual(
+      {
+        priceCents: tierResult.body.priceCents,
+        capacity: tierResult.body.capacity,
+        sold: tierResult.body.sold,
+        seatsLeft: tierResult.body.seatsLeft,
+      },
+      { priceCents: 500000, capacity: 100, sold: 0, seatsLeft: 100 },
+    );
+
+    const secondEvent = await send(`${baseUrl}/api/events`, {
+      method: "POST",
+      userId: "organizer-1",
+      body: {
+        title: "Abuja Jazz Night",
+        city: "Abuja",
+        venue: "Jazz Hall",
+        startsAt: "2026-12-06T19:00:00Z",
+      },
+    });
+    const secondTier = await send(
+      `${baseUrl}/api/events/${secondEvent.body.id}/tiers`,
+      {
+        method: "POST",
+        userId: "organizer-1",
+        body: { name: "Balcony", priceCents: 300000, capacity: 2 },
+      },
+    );
+    assert.equal(secondTier.status, 201);
+    await send(`${baseUrl}/api/events/${secondEvent.body.id}/publish`, {
+      method: "POST",
+      userId: "organizer-1",
+    });
+
+    const sameDateEvent = await send(`${baseUrl}/api/events`, {
+      method: "POST",
+      userId: "organizer-1",
+      body: {
+        title: "Alpha Tech Meetup",
+        city: "Lagos",
+        venue: "Early Hall",
+        startsAt: "2026-12-05T17:00:00Z",
+      },
+    });
+    const sameDateTier = await send(
+      `${baseUrl}/api/events/${sameDateEvent.body.id}/tiers`,
+      {
+        method: "POST",
+        userId: "organizer-1",
+        body: { name: "General", priceCents: 600001, capacity: 1 },
+      },
+    );
+    assert.equal(sameDateTier.status, 201);
+    await send(`${baseUrl}/api/events/${sameDateEvent.body.id}/publish`, {
+      method: "POST",
+      userId: "organizer-1",
+    });
+
+    const published = await send(`${baseUrl}/api/events/${eventId}/publish`, {
+      method: "POST",
+      userId: "organizer-1",
+    });
+    assert.equal(published.status, 200);
+    assert.equal(published.body.status, "published");
+
+    const search = await send(
+      `${baseUrl}/api/events?q=MEETUP&city=lagos&to=2026-12-05&maxPriceCents=500000&sort=price`,
+    );
+    assert.equal(search.status, 200);
+    assert.deepEqual(search.body.events.map((event) => event.id), [eventId]);
+    assert.equal(search.body.events[0].tiers[0].seatsLeft, 100);
+
+    const titleSearch = await send(`${baseUrl}/api/events?q=JAZZ`);
+    assert.deepEqual(
+      titleSearch.body.events.map((event) => event.title),
+      ["Abuja Jazz Night"],
+    );
+    const citySearch = await send(`${baseUrl}/api/events?city=lagos`);
+    assert.deepEqual(citySearch.body.events.map((event) => event.id), [
+      sameDateEvent.body.id,
+      eventId,
+    ]);
+    const priceSearch = await send(
+      `${baseUrl}/api/events?maxPriceCents=500000&sort=price`,
+    );
+    assert.deepEqual(
+      priceSearch.body.events.map((event) => event.id),
+      [secondEvent.body.id, eventId],
+    );
+    const dateSearch = await send(`${baseUrl}/api/events?to=2026-12-05`);
+    assert.deepEqual(dateSearch.body.events.map((event) => event.id), [
+      sameDateEvent.body.id,
+      eventId,
+    ]);
+    assert.deepEqual(
+      (await send(`${baseUrl}/api/events?sort=date`)).body.events.map(
+        (event) => event.id,
+      ),
+      [sameDateEvent.body.id, eventId, secondEvent.body.id],
+    );
+    assert.deepEqual(
+      (await send(`${baseUrl}/api/events?onlyAvailable=true`)).body.events.map(
+        (event) => event.id,
+      ),
+      [sameDateEvent.body.id, eventId, secondEvent.body.id],
+    );
+
+    const eventView = await send(`${baseUrl}/api/events/${eventId}`);
+    assert.equal(eventView.status, 200);
+    assert.equal(eventView.body.tiers[0].id, tierResult.body.id);
+    assert.equal(eventView.body.tiers[0].seatsLeft, 100);
+
+    const unpublished = await send(
+      `${baseUrl}/api/events/${eventId}/unpublish`,
+      { method: "POST", userId: "organizer-1" },
+    );
+    assert.equal(unpublished.status, 200);
+    assert.equal(unpublished.body.status, "draft");
+    assert.equal(
+      (await send(`${baseUrl}/api/events?q=Meetup`)).body.events.some(
+        (listedEvent) => listedEvent.id === eventId,
+      ),
+      false,
+    );
+    assert.equal((await send(`${baseUrl}/api/events/${eventId}`)).body.tiers.length, 1);
+    assert.equal(
+      (
+        await send(`${baseUrl}/api/events/${eventId}/publish`, {
+          method: "POST",
+          userId: "organizer-1",
+        })
+      ).body.status,
+      "published",
+    );
+
+    for (const query of [
+      "?from=2026-02-30",
+      "?maxPriceCents=1.5",
+      "?sort=random",
+      "?onlyAvailable=yes",
+    ]) {
+      const invalid = await send(`${baseUrl}/api/events${query}`);
+      assertError(invalid, 400, "VALIDATION");
+    }
+  });
+});
+
+test("booking endpoints enforce capacity, quantity, ownership and cancellation rules", async () => {
+  const server = createApp();
+
+  await withServer(server, async (baseUrl) => {
+    const event = await send(`${baseUrl}/api/events`, {
+      method: "POST",
+      userId: "organizer",
+      body: {
+        title: "Concert",
+        city: "Lagos",
+        venue: "Hall",
+        startsAt: "2026-12-05",
+      },
+    });
+    const tier = await send(`${baseUrl}/api/events/${event.body.id}/tiers`, {
+      method: "POST",
+      userId: "organizer",
+      body: { name: "General", priceCents: 500000, capacity: 3 },
+    });
+    const overflowTier = await send(
+      `${baseUrl}/api/events/${event.body.id}/tiers`,
+      {
+        method: "POST",
+        userId: "organizer",
+        body: {
+          name: "Premium",
+          priceCents: Number.MAX_SAFE_INTEGER,
+          capacity: 2,
+        },
+      },
+    );
+    await send(`${baseUrl}/api/events/${event.body.id}/publish`, {
+      method: "POST",
+      userId: "organizer",
+    });
+
+    assertError(
+      await send(`${baseUrl}/api/bookings`, {
+        method: "POST",
+        body: { tierId: tier.body.id, quantity: 1 },
+      }),
+      401,
+      "UNAUTHENTICATED",
+    );
+    for (const quantity of [0, -1, 1.5, 11]) {
+      assertError(
+        await send(`${baseUrl}/api/bookings`, {
+          method: "POST",
+          userId: "attendee",
+          body: { tierId: tier.body.id, quantity },
+        }),
+        400,
+        "VALIDATION",
+      );
+    }
+    assertError(
+      await send(`${baseUrl}/api/bookings`, {
+        method: "POST",
+        userId: "attendee",
+        body: { tierId: "missing-tier", quantity: 1 },
+      }),
+      404,
+      "NOT_FOUND",
+    );
+    assertError(
+      await send(`${baseUrl}/api/bookings`, {
+        method: "POST",
+        userId: "attendee",
+        body: { tierId: overflowTier.body.id, quantity: 2 },
+      }),
+      400,
+      "VALIDATION",
+    );
+    assert.equal(
+      (await send(`${baseUrl}/api/events/${event.body.id}`)).body.tiers.find(
+        (item) => item.id === overflowTier.body.id,
+      ).seatsLeft,
+      2,
+    );
+
+    const booking = await send(`${baseUrl}/api/bookings`, {
+      method: "POST",
+      userId: "attendee",
+      body: { tierId: tier.body.id, quantity: 2 },
+    });
+    assert.equal(booking.status, 201);
+    assert.equal(booking.body.status, "pending");
+    assert.equal(booking.body.quantity, 2);
+    assert.equal(booking.body.amountCents, 1000000);
+
+    assertError(
+      await send(`${baseUrl}/api/bookings`, {
+        method: "POST",
+        userId: "another-attendee",
+        body: { tierId: tier.body.id, quantity: 2 },
+      }),
+      409,
+      "SOLD_OUT",
+    );
+    assert.equal(
+      (await send(`${baseUrl}/api/events/${event.body.id}`)).body.tiers[0].seatsLeft,
+      1,
+    );
+    assert.deepEqual(
+      (await send(`${baseUrl}/api/events?onlyAvailable=true`)).body.events.map(
+        (item) => item.id,
+      ),
+      [event.body.id],
+    );
+    assertError(
+      await send(`${baseUrl}/api/bookings/${booking.body.reference}`, {
+        userId: "another-attendee",
+      }),
+      403,
+      "FORBIDDEN",
+    );
+    assert.deepEqual(
+      (await send(`${baseUrl}/api/bookings/${booking.body.reference}`, {
+        userId: "attendee",
+      })).body,
+      booking.body,
+    );
+
+    const cancelled = await send(
+      `${baseUrl}/api/bookings/${booking.body.reference}/cancel`,
+      { method: "POST", userId: "attendee" },
+    );
+    assert.equal(cancelled.status, 200);
+    assert.equal(cancelled.body.status, "cancelled");
+    assert.equal(
+      (await send(`${baseUrl}/api/events/${event.body.id}`)).body.tiers[0].seatsLeft,
+      3,
+    );
+    assertError(
+      await send(`${baseUrl}/api/bookings/${booking.body.reference}/pay`, {
+        method: "POST",
+        userId: "attendee",
+        body: { paymentToken: "tok_success" },
+      }),
+      409,
+      "INVALID_TRANSITION",
+    );
+
+    const remaining = await send(`${baseUrl}/api/bookings`, {
+      method: "POST",
+      userId: "attendee",
+      body: { tierId: tier.body.id, quantity: 3 },
+    });
+    assert.equal(remaining.status, 201);
+    for (let index = 0; index < 2; index += 1) {
+      const premiumBooking = await send(`${baseUrl}/api/bookings`, {
+        method: "POST",
+        userId: "attendee",
+        body: { tierId: overflowTier.body.id, quantity: 1 },
+      });
+      assert.equal(premiumBooking.status, 201);
+    }
+    assert.deepEqual(
+      (await send(`${baseUrl}/api/events?onlyAvailable=true`)).body.events,
+      [],
+    );
+    assert.equal(
+      (
+        await send(`${baseUrl}/api/bookings/${remaining.body.reference}/cancel`, {
+          method: "POST",
+          userId: "attendee",
+        })
+      ).body.status,
+      "cancelled",
+    );
+  });
+});
+
+test("mock payment decline is retryable and successful payment is charged once", async () => {
+  let chargeCount = 0;
+  const chargedValues = [];
+  const repository = createMemoryRepository();
+  const paymentGateway = {
+    async charge(paymentToken) {
+      chargeCount += 1;
+      chargedValues.push(paymentToken);
+      return { status: paymentToken === "tok_declined" ? "declined" : "success" };
+    },
+  };
+  const router = createApiRouter({ repository, paymentGateway });
+  const server = createApp({ router });
+
+  await withServer(server, async (baseUrl) => {
+    const event = await send(`${baseUrl}/api/events`, {
+      method: "POST",
+      userId: "organizer",
+      body: {
+        title: "Concert",
+        city: "Lagos",
+        venue: "Hall",
+        startsAt: "2026-12-05",
+      },
+    });
+    const tier = await send(`${baseUrl}/api/events/${event.body.id}/tiers`, {
+      method: "POST",
+      userId: "organizer",
+      body: { name: "General", priceCents: 1000, capacity: 2 },
+    });
+    const booking = await send(`${baseUrl}/api/bookings`, {
+      method: "POST",
+      userId: "attendee",
+      body: { tierId: tier.body.id, quantity: 1 },
+    });
+
+    assertError(
+      await send(`${baseUrl}/api/bookings/${booking.body.reference}/pay`, {
+        method: "POST",
+        userId: "attendee",
+        body: {},
+      }),
+      400,
+      "VALIDATION",
+    );
+    assert.equal(chargeCount, 0);
+
+    const declined = await send(
+      `${baseUrl}/api/bookings/${booking.body.reference}/pay`,
+      {
+        method: "POST",
+        userId: "attendee",
+        body: { paymentToken: "tok_declined" },
+      },
+    );
+    assertError(declined, 402, "PAYMENT_DECLINED");
+    assert.equal(
+      (await send(`${baseUrl}/api/bookings/${booking.body.reference}`, {
+        userId: "attendee",
+      })).body.status,
+      "pending",
+    );
+    assert.equal(chargeCount, 1);
+
+    assertError(
+      await send(`${baseUrl}/api/bookings/${booking.body.reference}/pay`, {
+        method: "POST",
+        userId: "other-attendee",
+        body: { paymentToken: "tok_success" },
+      }),
+      403,
+      "FORBIDDEN",
+    );
+    assert.equal(chargeCount, 1);
+
+    const paid = await send(
+      `${baseUrl}/api/bookings/${booking.body.reference}/pay`,
+      {
+        method: "POST",
+        userId: "attendee",
+        body: { paymentToken: "tok_success" },
+      },
+    );
+    assert.equal(paid.status, 200);
+    assert.equal(paid.body.status, "paid");
+    assert.equal(paid.body.reference, booking.body.reference);
+    assert.equal(chargeCount, 2);
+    assert.deepEqual(chargedValues, ["tok_declined", "tok_success"]);
+
+    assertError(
+      await send(`${baseUrl}/api/bookings/${booking.body.reference}/pay`, {
+        method: "POST",
+        userId: "attendee",
+        body: { paymentToken: "tok_success" },
+      }),
+      409,
+      "INVALID_TRANSITION",
+    );
+    assert.equal(chargeCount, 2);
+    assertError(
+      await send(`${baseUrl}/api/bookings/${booking.body.reference}/cancel`, {
+        method: "POST",
+        userId: "attendee",
+      }),
+      409,
+      "INVALID_STATE",
+    );
+  });
+});
+
+test("health, OpenAPI and API documentation endpoints are available", async () => {
+  const server = createApp();
+
+  await withServer(server, async (baseUrl) => {
+    const health = await send(`${baseUrl}/health`);
+    assert.deepEqual(health.body, { status: "ok" });
+
+    const openapi = await send(`${baseUrl}/openapi.json`);
+    assert.equal(openapi.status, 200);
+    assert.equal(openapi.body.openapi, "3.1.0");
+    assert.ok(openapi.body.paths["/api/events"].post);
+    assert.ok(openapi.body.paths["/api/bookings/{reference}/pay"].post);
+
+    const docs = await send(`${baseUrl}/docs`);
+    assert.equal(docs.status, 200);
+    assert.match(docs.body, /Event Ticketing API/);
+
+    const missingRoute = await send(`${baseUrl}/api/missing`);
+    assertError(missingRoute, 404, "NOT_FOUND");
+    const invalidJson = await send(`${baseUrl}/api/events`, {
+      method: "POST",
+      userId: "organizer",
+      rawBody: "{",
+    });
+    assertError(invalidJson, 400, "INVALID_JSON");
+    assert.doesNotMatch(JSON.stringify(invalidJson.body), /SyntaxError|stack/i);
+  });
+});
