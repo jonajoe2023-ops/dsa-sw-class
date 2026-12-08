@@ -1,0 +1,231 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm, rmdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
+import { once } from "node:events";
+import { openDatabase } from "../src/db/connection.js";
+import { createBookingService } from "../src/services/bookingService.js";
+import { createEventService } from "../src/services/eventService.js";
+import { createSqliteRepository } from "../src/repositories/sqlite.js";
+import { createApp } from "../src/http/app.js";
+import { createApiRouter } from "../src/http/routes.js";
+
+async function withTemporaryDatabase(run) {
+  const directory = await mkdtemp(resolve(tmpdir(), "ticketing-sqlite-test-"));
+  const databasePath = resolve(directory, "ticketing.db");
+  try {
+    await run(databasePath);
+  } finally {
+    await rm(databasePath, { force: true });
+    await rmdir(directory);
+  }
+}
+
+test("SQLite schema enforces foreign keys, unique references and capacity checks", () => {
+  const database = openDatabase(":memory:");
+  try {
+    database.prepare("INSERT INTO users (id) VALUES (?)").run("organizer");
+    database.prepare("INSERT INTO users (id) VALUES (?)").run("attendee");
+    database
+      .prepare(`
+        INSERT INTO events (id, organizer_id, title, city, venue, starts_at, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `)
+      .run("event-1", "organizer", "Concert", "Lagos", "Hall", "2026-12-05", "DRAFT");
+    assert.throws(
+      () =>
+        database
+          .prepare(`
+            INSERT INTO events (id, organizer_id, title, city, venue, starts_at, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+          `)
+          .run("event-invalid", "missing-user", "Concert", "Lagos", "Hall", "2026-12-05", "DRAFT"),
+      /FOREIGN KEY constraint failed/,
+    );
+
+    database
+      .prepare(`
+        INSERT INTO ticket_tiers (id, event_id, name, price_cents, capacity, sold)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `)
+      .run("tier-1", "event-1", "General", 500000, 1, 0);
+    assert.throws(
+      () =>
+        database
+          .prepare("UPDATE ticket_tiers SET sold = ? WHERE id = ?")
+          .run(2, "tier-1"),
+      /CHECK constraint failed/,
+    );
+
+    const insertBooking = database.prepare(`
+      INSERT INTO bookings (
+        id, reference, user_id, event_id, tier_id, quantity, amount_cents, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insertBooking.run(
+      "booking-1",
+      "REF-1",
+      "attendee",
+      "event-1",
+      "tier-1",
+      1,
+      500000,
+      "pending",
+    );
+    assert.throws(
+      () =>
+        insertBooking.run(
+          "booking-2",
+          "REF-1",
+          "attendee",
+          "event-1",
+          "tier-1",
+          1,
+          500000,
+          "pending",
+        ),
+      /UNIQUE constraint failed/,
+    );
+  } finally {
+    database.close();
+  }
+});
+
+test("SQLite data and booking inventory survive closing and reopening the database", async () => {
+  await withTemporaryDatabase(async (databasePath) => {
+    let repository = createSqliteRepository(databasePath);
+    const eventService = createEventService(repository);
+    const event = await eventService.create(
+      {
+        title: "Persistent Meetup",
+        city: "Lagos",
+        venue: "Hall",
+        startsAt: "2026-12-05T17:00:00Z",
+      },
+      "organizer",
+    );
+    const tier = await eventService.addTier(
+      event.id,
+      { name: "General", priceCents: 500000, capacity: 4 },
+      "organizer",
+    );
+    await eventService.publish(event.id, "organizer");
+    const bookingService = createBookingService(repository, {
+      async charge() {
+        return { status: "success" };
+      },
+    });
+    const booking = await bookingService.book(
+      { tierId: tier.id, quantity: 2 },
+      "attendee",
+    );
+    await repository.close();
+
+    repository = createSqliteRepository(databasePath);
+    try {
+      const restoredEvent = await repository.findEventById(event.id);
+      const restoredTier = restoredEvent.tiers.get(tier.id);
+      const restoredBooking = await repository.findBookingByReference(
+        booking.reference,
+      );
+
+      assert.equal(restoredEvent.status, "PUBLISHED");
+      assert.equal(restoredEvent.title, "Persistent Meetup");
+      assert.equal(restoredTier.sold, 2);
+      assert.equal(restoredTier.seatsLeft, 2);
+      assert.equal(restoredBooking.status, "pending");
+      assert.equal(restoredBooking.totalPriceKobo, 1000000);
+    } finally {
+      await repository.close();
+    }
+  });
+});
+
+test("API event data remains available after the HTTP server and repository restart", async () => {
+  await withTemporaryDatabase(async (databasePath) => {
+    let repository = createSqliteRepository(databasePath);
+    let server = createApp({
+      router: createApiRouter({ repository }),
+    });
+
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const firstAddress = server.address();
+    const createdResponse = await fetch(
+      `http://127.0.0.1:${firstAddress.port}/api/events`,
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-user-id": "persistent-organizer",
+        },
+        body: JSON.stringify({
+          title: "Server Restart Meetup",
+          city: "Lagos",
+          venue: "Hall",
+          startsAt: "2026-12-05T17:00:00Z",
+        }),
+      },
+    );
+    assert.equal(createdResponse.status, 201);
+    const createdEvent = await createdResponse.json();
+    await new Promise((resolveClose, rejectClose) =>
+      server.close((error) => error ? rejectClose(error) : resolveClose()),
+    );
+    await repository.close();
+
+    repository = createSqliteRepository(databasePath);
+    server = createApp({
+      router: createApiRouter({ repository }),
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const secondAddress = server.address();
+    try {
+      const restoredResponse = await fetch(
+        `http://127.0.0.1:${secondAddress.port}/api/events/${createdEvent.id}`,
+      );
+      assert.equal(restoredResponse.status, 200);
+      const restoredEvent = await restoredResponse.json();
+      assert.equal(restoredEvent.id, createdEvent.id);
+      assert.equal(restoredEvent.title, "Server Restart Meetup");
+      assert.equal(restoredEvent.status, "draft");
+    } finally {
+      await new Promise((resolveClose, rejectClose) =>
+        server.close((error) => error ? rejectClose(error) : resolveClose()),
+      );
+      await repository.close();
+    }
+  });
+});
+
+test("SQLite reserveSeats and releaseSeats return changed-row counts", async () => {
+  await withTemporaryDatabase(async (databasePath) => {
+    const repository = createSqliteRepository(databasePath);
+    try {
+      const eventService = createEventService(repository);
+      const event = await eventService.create(
+        {
+          title: "Capacity Test",
+          city: "Lagos",
+          venue: "Hall",
+          startsAt: "2026-12-05",
+        },
+        "organizer",
+      );
+      const tier = await eventService.addTier(
+        event.id,
+        { name: "One Seat", priceCents: 100, capacity: 1 },
+        "organizer",
+      );
+
+      assert.equal(await repository.reserveSeats(tier.id, 1), 1);
+      assert.equal(await repository.reserveSeats(tier.id, 1), 0);
+      assert.equal(await repository.releaseSeats(tier.id, 1), 1);
+      assert.equal(await repository.releaseSeats(tier.id, 1), 0);
+    } finally {
+      await repository.close();
+    }
+  });
+});

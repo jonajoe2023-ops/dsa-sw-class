@@ -25,6 +25,24 @@ export function createMemoryRepository() {
       return tier;
     },
 
+    async reserveSeats(tierId, quantity) {
+      const { tier } = await this.findTierById(tierId) ?? {};
+      if (!tier || tier.sold + quantity > tier.capacity) {
+        return 0;
+      }
+      tier.sold += quantity;
+      return 1;
+    },
+
+    async releaseSeats(tierId, quantity) {
+      const { tier } = await this.findTierById(tierId) ?? {};
+      if (!tier || tier.sold < quantity) {
+        return 0;
+      }
+      tier.sold -= quantity;
+      return 1;
+    },
+
     async findTierById(tierId) {
       for (const event of events.values()) {
         const tier = event.tiers.get(tierId);
