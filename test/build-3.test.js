@@ -11,6 +11,7 @@ import { DomainError } from "../src/domain/errors.js";
 import { createApp } from "../src/http/app.js";
 import { createRouter } from "../src/http/router.js";
 import { getConfig } from "../src/config.js";
+import { resolve } from "node:path";
 
 const allowedTransitions = [
   ["pending", "paid"],
@@ -205,8 +206,15 @@ test("server returns the same JSON error shape without exposing stack traces", a
 });
 
 test("configuration defaults to port 3000 and validates PORT", () => {
-  assert.deepEqual(getConfig({}), { port: 3000 });
-  assert.deepEqual(getConfig({ PORT: "4100" }), { port: 4100 });
+  assert.deepEqual(getConfig({}), {
+    port: 3000,
+    databasePath: resolve("data/ticketing.db"),
+  });
+  assert.deepEqual(getConfig({ PORT: "4100", DATABASE_PATH: "test.db" }), {
+    port: 4100,
+    databasePath: resolve("test.db"),
+  });
   assert.throws(() => getConfig({ PORT: "invalid" }), /PORT must be an integer/);
   assert.throws(() => getConfig({ PORT: "" }), /PORT must be an integer/);
+  assert.throws(() => getConfig({ DATABASE_PATH: "" }), /DATABASE_PATH/);
 });

@@ -21,7 +21,20 @@ function requireObject(value, label) {
 
 function bookingStore(events, bookings) {
   return {
-    events: new Map(events.map((event) => [event.id, event])),
+    events: new Map(
+      events.map((event) => [
+        event.id,
+        {
+          ...event,
+          tiers: new Map(
+            Array.from(event.tiers, ([tierId, tier]) => [
+              tierId,
+              { ...tier },
+            ]),
+          ),
+        },
+      ]),
+    ),
     bookingsByReference: new Map(
       bookings.map((booking) => [booking.reference, booking]),
     ),
@@ -99,8 +112,28 @@ export function createBookingService(repository, paymentGateway) {
       booking.status = "pending";
       booking.userId = attendeeId;
 
-      await repository.saveEvent(foundTier.event);
-      await repository.saveBooking(booking);
+      const reserved = await repository.reserveSeats(
+        input.tierId,
+        input.quantity,
+      );
+      if (reserved !== 1) {
+        throw new DomainError("Not enough tickets available", "SOLD_OUT");
+      }
+
+      try {
+        await repository.saveBooking(booking);
+      } catch (error) {
+        const released = await repository.releaseSeats(
+          input.tierId,
+          input.quantity,
+        );
+        if (released !== 1) {
+          throw new Error("Could not release seats after booking persistence failed", {
+            cause: error,
+          });
+        }
+        throw error;
+      }
       return bookingResponse(booking);
     },
 
@@ -145,11 +178,33 @@ export function createBookingService(repository, paymentGateway) {
       ]);
       const store = bookingStore(events, bookings);
       cancelBooking(store, reference);
-      booking.status = "cancelled";
+      const released = await repository.releaseSeats(
+        booking.tierId,
+        booking.ticketCount,
+      );
+      if (released !== 1) {
+        throw new DomainError(
+          "Booking seats could not be released",
+          "INVALID_STATE",
+        );
+      }
 
-      const event = await repository.findEventById(booking.eventId);
-      await repository.saveEvent(event);
-      await repository.saveBooking(booking);
+      booking.status = "cancelled";
+      booking.cancelled = true;
+      try {
+        await repository.saveBooking(booking);
+      } catch (error) {
+        const reserved = await repository.reserveSeats(
+          booking.tierId,
+          booking.ticketCount,
+        );
+        if (reserved !== 1) {
+          throw new Error("Could not restore seats after cancellation persistence failed", {
+            cause: error,
+          });
+        }
+        throw error;
+      }
       return bookingResponse(booking);
     },
   };
