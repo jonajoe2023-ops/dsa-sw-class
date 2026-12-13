@@ -3,12 +3,75 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Event Ticketing Platform</title>
+    <meta name="description" content="Find events and book tickets in Nigeria.">
+    <title>Event Ticketing Platform | Find events</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <script type="module" src="/js/pages/home.js"></script>
   </head>
   <body>
-    <main>
-      <h1>Event Ticketing Platform</h1>
-      <p>The Build 3 server is running.</p>
+    <header class="site-header">
+      <a class="brand" href="/">Eventline</a>
+      <nav aria-label="Main navigation">
+        <a href="/">Browse events</a>
+      </nav>
+    </header>
+    <main class="page-shell" id="home-page">
+      <section class="hero">
+        <p class="eyebrow">Find your next experience</p>
+        <h1>Events worth going out for</h1>
+        <p>Browse local events, compare ticket tiers, and reserve your place.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="filters-heading">
+        <h2 id="filters-heading">Find an event</h2>
+        <form id="search-form" class="filter-grid">
+          <div class="field">
+            <label for="search-query">Search title or venue</label>
+            <input id="search-query" name="q" type="search" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="search-city">City</label>
+            <input id="search-city" name="city" type="text" autocomplete="address-level2">
+          </div>
+          <div class="field">
+            <label for="search-from">From</label>
+            <input id="search-from" name="from" type="date">
+          </div>
+          <div class="field">
+            <label for="search-to">To</label>
+            <input id="search-to" name="to" type="date">
+          </div>
+          <div class="field">
+            <label for="search-max-price">Maximum price (₦)</label>
+            <input id="search-max-price" name="maxPrice" type="number" min="0" step="0.01" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="search-sort">Sort by</label>
+            <select id="search-sort" name="sort">
+              <option value="date">Date: earliest first</option>
+              <option value="price">Price: lowest first</option>
+              <option value="availability">Availability: most seats</option>
+            </select>
+          </div>
+          <label class="checkbox-field" for="search-available">
+            <input id="search-available" name="onlyAvailable" type="checkbox">
+            Show events with seats available
+          </label>
+          <div class="filter-actions">
+            <button class="button button-primary" type="submit">Search events</button>
+            <button class="button button-secondary" id="reset-search" type="reset">Clear filters</button>
+          </div>
+        </form>
+      </section>
+
+      <p class="status-message" id="search-status" role="status" aria-live="polite"></p>
+      <section aria-labelledby="results-heading">
+        <h2 id="results-heading">Upcoming events</h2>
+        <div class="event-grid" id="event-results"></div>
+      </section>
     </main>
+    <footer class="site-footer">
+      <p>Payments in this Build 6 demonstration are simulated. No real card details are collected.</p>
+    </footer>
   </body>
 </html>
