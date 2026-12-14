@@ -6,12 +6,16 @@ import { createApp } from "../src/http/app.js";
 import { createApiRouter } from "../src/http/routes.js";
 import { createMemoryRepository } from "../src/repositories/memory.js";
 
+const TEST_SECRET = "test-only-token-secret-with-enough-length";
+const identityTokens = new Map();
+
 async function withServer(server, run) {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address();
 
   try {
+    identityTokens.clear();
     await run(`http://127.0.0.1:${address.port}`);
   } finally {
     server.close();
@@ -19,11 +23,21 @@ async function withServer(server, run) {
   }
 }
 
-function send(url, { method = "GET", userId, body, rawBody } = {}) {
+function send(url, { method = "GET", userId, xUserId, token, body, rawBody } = {}) {
   return new Promise((resolve, reject) => {
     const parsedUrl = new URL(url);
     const headers = {};
-    if (userId !== undefined) headers["x-user-id"] = userId;
+    if (userId !== undefined) {
+      const identityToken = identityTokens.get(userId);
+      if (!identityToken) {
+        reject(new Error(`Test identity ${userId} has not been registered`));
+        return;
+      }
+      headers.authorization = `Bearer ${identityToken}`;
+    } else if (token !== undefined) {
+      headers.authorization = `Bearer ${token}`;
+    }
+    if (xUserId !== undefined) headers["x-user-id"] = xUserId;
     if (body !== undefined || rawBody !== undefined) {
       headers["content-type"] = "application/json";
     }
@@ -65,6 +79,20 @@ function send(url, { method = "GET", userId, body, rawBody } = {}) {
   });
 }
 
+async function registerIdentity(baseUrl, name, role) {
+  const result = await send(`${baseUrl}/api/auth/signup`, {
+    method: "POST",
+    body: {
+      email: `${name}@example.com`,
+      password: "valid-test-password",
+      role,
+    },
+  });
+  assert.equal(result.status, 201);
+  identityTokens.set(name, result.body.token);
+  return result.body;
+}
+
 function assertError(result, status, code) {
   assert.equal(result.status, status);
   assert.equal(typeof result.body.error.message, "string");
@@ -74,9 +102,14 @@ function assertError(result, status, code) {
 
 test("event and tier endpoints validate input, ownership, publishing and discovery", async () => {
   const repository = createMemoryRepository();
-  const server = createApp({ router: createApiRouter({ repository }) });
+  const server = createApp({
+    router: createApiRouter({ repository, tokenSecret: TEST_SECRET }),
+  });
 
   await withServer(server, async (baseUrl) => {
+    await registerIdentity(baseUrl, "organizer-1", "organizer");
+    await registerIdentity(baseUrl, "organizer-2", "organizer");
+    await registerIdentity(baseUrl, "attendee-role-check", "attendee");
     const unauthenticated = await send(`${baseUrl}/api/events`, {
       method: "POST",
       body: {
@@ -87,6 +120,20 @@ test("event and tier endpoints validate input, ownership, publishing and discove
       },
     });
     assertError(unauthenticated, 401, "UNAUTHENTICATED");
+    assertError(
+      await send(`${baseUrl}/api/events`, {
+        method: "POST",
+        userId: "attendee-role-check",
+        body: {
+          title: "Attendee Event",
+          city: "Lagos",
+          venue: "Hall",
+          startsAt: "2026-12-05",
+        },
+      }),
+      403,
+      "FORBIDDEN",
+    );
 
     for (const invalidInput of [
       { title: "", city: "Lagos", venue: "Hall", startsAt: "2026-12-05" },
@@ -121,6 +168,25 @@ test("event and tier endpoints validate input, ownership, publishing and discove
     assert.equal(created.body.tiers.length, 0);
     const eventId = created.body.id;
     assert.deepEqual((await send(`${baseUrl}/api/events`)).body.events, []);
+
+    for (const [path, body] of [
+      [
+        `/api/events/${eventId}/tiers`,
+        { name: "Attendee Tier", priceCents: 500000, capacity: 10 },
+      ],
+      [`/api/events/${eventId}/publish`],
+      [`/api/events/${eventId}/unpublish`],
+    ]) {
+      assertError(
+        await send(`${baseUrl}${path}`, {
+          method: "POST",
+          userId: "attendee-role-check",
+          ...(body === undefined ? {} : { body }),
+        }),
+        403,
+        "FORBIDDEN",
+      );
+    }
 
     assertError(
       await send(`${baseUrl}/api/events/${eventId}/tiers`, {
@@ -321,9 +387,14 @@ test("event and tier endpoints validate input, ownership, publishing and discove
 });
 
 test("booking endpoints enforce capacity, quantity, ownership and cancellation rules", async () => {
-  const server = createApp();
+  const server = createApp({
+    router: createApiRouter({ tokenSecret: TEST_SECRET }),
+  });
 
   await withServer(server, async (baseUrl) => {
+    await registerIdentity(baseUrl, "organizer", "organizer");
+    await registerIdentity(baseUrl, "attendee", "attendee");
+    await registerIdentity(baseUrl, "another-attendee", "attendee");
     const event = await send(`${baseUrl}/api/events`, {
       method: "POST",
       userId: "organizer",
@@ -504,10 +575,17 @@ test("mock payment decline is retryable and successful payment is charged once",
       return { status: paymentToken === "tok_declined" ? "declined" : "success" };
     },
   };
-  const router = createApiRouter({ repository, paymentGateway });
+  const router = createApiRouter({
+    repository,
+    paymentGateway,
+    tokenSecret: TEST_SECRET,
+  });
   const server = createApp({ router });
 
   await withServer(server, async (baseUrl) => {
+    await registerIdentity(baseUrl, "organizer", "organizer");
+    await registerIdentity(baseUrl, "attendee", "attendee");
+    await registerIdentity(baseUrl, "other-attendee", "attendee");
     const event = await send(`${baseUrl}/api/events`, {
       method: "POST",
       userId: "organizer",
@@ -603,8 +681,124 @@ test("mock payment decline is retryable and successful payment is charged once",
   });
 });
 
+test("event and booking routes require verified Bearer identity, not x-user-id", async () => {
+  const server = createApp({
+    router: createApiRouter({ tokenSecret: TEST_SECRET }),
+  });
+
+  await withServer(server, async (baseUrl) => {
+    const organizer = await registerIdentity(baseUrl, "auth-organizer", "organizer");
+    await registerIdentity(baseUrl, "auth-impostor", "organizer");
+    const attendee = await registerIdentity(baseUrl, "auth-attendee", "attendee");
+    const otherAttendee = await registerIdentity(
+      baseUrl,
+      "auth-other-attendee",
+      "attendee",
+    );
+
+    const eventInput = {
+      title: "Bearer Protected Event",
+      city: "Lagos",
+      venue: "Hall",
+      startsAt: "2026-12-05",
+    };
+    assertError(
+      await send(`${baseUrl}/api/events`, {
+        method: "POST",
+        xUserId: organizer.user.id,
+        body: eventInput,
+      }),
+      401,
+      "UNAUTHENTICATED",
+    );
+    assertError(
+      await send(`${baseUrl}/api/events`, {
+        method: "POST",
+        token: "invalid-token",
+        xUserId: organizer.user.id,
+        body: eventInput,
+      }),
+      401,
+      "UNAUTHENTICATED",
+    );
+
+    const created = await send(`${baseUrl}/api/events`, {
+      method: "POST",
+      userId: "auth-organizer",
+      body: eventInput,
+    });
+    assert.equal(created.status, 201);
+    assertError(
+      await send(`${baseUrl}/api/events/${created.body.id}/tiers`, {
+        method: "POST",
+        userId: "auth-impostor",
+        xUserId: organizer.user.id,
+        body: { name: "General", priceCents: 500000, capacity: 2 },
+      }),
+      403,
+      "FORBIDDEN",
+    );
+
+    const tier = await send(`${baseUrl}/api/events/${created.body.id}/tiers`, {
+      method: "POST",
+      userId: "auth-organizer",
+      body: { name: "General", priceCents: 500000, capacity: 2 },
+    });
+    await send(`${baseUrl}/api/events/${created.body.id}/publish`, {
+      method: "POST",
+      userId: "auth-organizer",
+    });
+
+    assertError(
+      await send(`${baseUrl}/api/bookings`, {
+        method: "POST",
+        xUserId: attendee.user.id,
+        body: { tierId: tier.body.id, quantity: 1 },
+      }),
+      401,
+      "UNAUTHENTICATED",
+    );
+    assertError(
+      await send(`${baseUrl}/api/bookings`, {
+        method: "POST",
+        token: "invalid-token",
+        xUserId: attendee.user.id,
+        body: { tierId: tier.body.id, quantity: 1 },
+      }),
+      401,
+      "UNAUTHENTICATED",
+    );
+
+    const booking = await send(`${baseUrl}/api/bookings`, {
+      method: "POST",
+      userId: "auth-attendee",
+      body: { tierId: tier.body.id, quantity: 1 },
+    });
+    assert.equal(booking.status, 201);
+    assert.equal(
+      (
+        await send(`${baseUrl}/api/bookings/${booking.body.reference}`, {
+          token: identityTokens.get("auth-attendee"),
+          xUserId: otherAttendee.user.id,
+        })
+      ).body.userId,
+      attendee.user.id,
+    );
+    assertError(
+      await send(`${baseUrl}/api/bookings/${booking.body.reference}`, {
+        token: identityTokens.get("auth-other-attendee"),
+        xUserId: attendee.user.id,
+      }),
+      403,
+      "FORBIDDEN",
+    );
+  });
+});
+
 test("health, OpenAPI and API documentation endpoints are available", async () => {
-  const server = createApp();
+  const server = createApp({
+    router: createApiRouter({ tokenSecret: TEST_SECRET }),
+  });
 
   await withServer(server, async (baseUrl) => {
     const health = await send(`${baseUrl}/health`);
@@ -615,6 +809,26 @@ test("health, OpenAPI and API documentation endpoints are available", async () =
     assert.equal(openapi.body.openapi, "3.1.0");
     assert.ok(openapi.body.paths["/api/events"].post);
     assert.ok(openapi.body.paths["/api/bookings/{reference}/pay"].post);
+    assert.deepEqual(openapi.body.paths["/api/events"].post.security, [
+      { BearerAuth: [] },
+    ]);
+    assert.deepEqual(openapi.body.components.securitySchemes.BearerAuth, {
+      type: "http",
+      scheme: "bearer",
+      bearerFormat: "JWT",
+    });
+    assert.equal(
+      openapi.body.paths["/api/auth/signup"].post.responses["409"].description,
+      "EMAIL_TAKEN",
+    );
+    assert.equal(
+      openapi.body.paths["/api/auth/login"].post.responses["401"].description,
+      "INVALID_CREDENTIALS",
+    );
+    assert.equal(
+      JSON.stringify(openapi.body).includes("x-user-id"),
+      false,
+    );
 
     const docs = await send(`${baseUrl}/docs`);
     assert.equal(docs.status, 200);
@@ -624,7 +838,6 @@ test("health, OpenAPI and API documentation endpoints are available", async () =
     assertError(missingRoute, 404, "NOT_FOUND");
     const invalidJson = await send(`${baseUrl}/api/events`, {
       method: "POST",
-      userId: "organizer",
       rawBody: "{",
     });
     assertError(invalidJson, 400, "INVALID_JSON");

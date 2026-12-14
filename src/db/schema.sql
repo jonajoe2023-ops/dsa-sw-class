@@ -3,8 +3,10 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   name TEXT,
-  email TEXT,
-  role TEXT
+  email TEXT UNIQUE,
+  role TEXT,
+  password_salt TEXT,
+  password_hash TEXT
 );
 
 CREATE TABLE IF NOT EXISTS events (

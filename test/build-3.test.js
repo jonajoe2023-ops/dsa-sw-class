@@ -20,6 +20,7 @@ const allowedTransitions = [
   ["paid", "refunded"],
   ["paid", "cancelled"],
 ];
+const TEST_SECRET = "test-only-token-secret-with-enough-length";
 
 test("booking state machine permits every documented transition", () => {
   assert.deepEqual(BOOKING_STATES, [
@@ -128,7 +129,7 @@ function makeRequest(url, { method = "GET", headers, body } = {}) {
 }
 
 test("real HTTP GET /health returns the required JSON response", async () => {
-  const server = createApp();
+  const server = createApp({ tokenSecret: TEST_SECRET });
 
   await withServer(server, async (baseUrl) => {
     const response = await makeRequest(`${baseUrl}/health`);
@@ -139,7 +140,7 @@ test("real HTTP GET /health returns the required JSON response", async () => {
 });
 
 test("server serves public files and blocks traversal outside public", async () => {
-  const server = createApp();
+  const server = createApp({ tokenSecret: TEST_SECRET });
 
   await withServer(server, async (baseUrl) => {
     const page = await makeRequest(`${baseUrl}/`);
@@ -209,10 +210,12 @@ test("configuration defaults to port 3000 and validates PORT", () => {
   assert.deepEqual(getConfig({}), {
     port: 3000,
     databasePath: resolve("data/ticketing.db"),
+    tokenSecret: null,
   });
   assert.deepEqual(getConfig({ PORT: "4100", DATABASE_PATH: "test.db" }), {
     port: 4100,
     databasePath: resolve("test.db"),
+    tokenSecret: null,
   });
   assert.throws(() => getConfig({ PORT: "invalid" }), /PORT must be an integer/);
   assert.throws(() => getConfig({ PORT: "" }), /PORT must be an integer/);

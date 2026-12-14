@@ -10,6 +10,8 @@ import {
 import { mockEvents } from "../public/js/mockData.js";
 import { formatPrice, parseNairaToKobo } from "../public/js/ui.js";
 
+const TEST_SECRET = "test-only-token-secret-with-enough-length";
+
 function assertCode(error, code) {
   assert.equal(error.code, code);
   return true;
@@ -213,7 +215,7 @@ test("Build 6 checkout hold countdown expires at the boundary and releases seats
 });
 
 test("Build 6 pages and browser modules are served as static files", async () => {
-  const server = createApp();
+  const server = createApp({ tokenSecret: TEST_SECRET });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address();
