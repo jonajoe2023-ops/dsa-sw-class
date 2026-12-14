@@ -33,9 +33,11 @@ function errorResponse(error) {
   if (error instanceof DomainError) {
     const statusByCode = {
       UNAUTHENTICATED: 401,
+      INVALID_CREDENTIALS: 401,
       PAYMENT_DECLINED: 402,
       FORBIDDEN: 403,
       NOT_FOUND: 404,
+      EMAIL_TAKEN: 409,
       SOLD_OUT: 409,
       INVALID_STATE: 409,
       INVALID_TRANSITION: 409,
@@ -157,9 +159,10 @@ async function serveStaticFile(request, response, pathname, publicDirectory) {
 export function createApp({
   publicDir = resolve(process.cwd(), "public"),
   router,
+  tokenSecret = process.env.TOKEN_SECRET,
 } = {}) {
   const publicDirectory = resolve(publicDir);
-  const apiRouter = router ?? createApiRouter();
+  const apiRouter = router ?? createApiRouter({ tokenSecret });
 
   return createServer(async (request, response) => {
     try {

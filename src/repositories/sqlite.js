@@ -47,6 +47,19 @@ export function createSqliteRepository(databasePath) {
   const database = openDatabase(databasePath);
 
   const statements = {
+    userById: database.prepare("SELECT * FROM users WHERE id = ?"),
+    userByEmail: database.prepare("SELECT * FROM users WHERE email = ?"),
+    saveUser: database.prepare(`
+      INSERT INTO users (
+        id, name, email, role, password_salt, password_hash
+      ) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        name = excluded.name,
+        email = excluded.email,
+        role = excluded.role,
+        password_salt = excluded.password_salt,
+        password_hash = excluded.password_hash
+    `),
     ensureUser: database.prepare(
       "INSERT OR IGNORE INTO users (id) VALUES (?)",
     ),
@@ -116,7 +129,50 @@ export function createSqliteRepository(databasePath) {
     return eventFromRow(row, statements.tiersByEvent.all(eventId));
   }
 
+  function authUserFromRow(row) {
+    if (!row) {
+      return null;
+    }
+    return {
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      role: row.role,
+      passwordSalt: row.password_salt,
+      passwordHash: row.password_hash,
+    };
+  }
+
   return {
+    async findUserById(userId) {
+      return authUserFromRow(statements.userById.get(userId));
+    },
+
+    async findUserByEmail(email) {
+      return authUserFromRow(statements.userByEmail.get(email));
+    },
+
+    async saveUser(user) {
+      try {
+        statements.saveUser.run(
+          user.id,
+          user.name ?? null,
+          user.email,
+          user.role,
+          user.passwordSalt,
+          user.passwordHash,
+        );
+      } catch (error) {
+        if (error?.message?.includes("UNIQUE constraint failed")) {
+          const duplicate = new Error("Email already registered");
+          duplicate.code = "EMAIL_TAKEN";
+          throw duplicate;
+        }
+        throw error;
+      }
+      return user;
+    },
+
     async findEventById(eventId) {
       return loadEvent(eventId);
     },

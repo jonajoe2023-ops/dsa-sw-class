@@ -10,7 +10,9 @@ import { createEventService } from "../src/services/eventService.js";
 import { createSqliteRepository } from "../src/repositories/sqlite.js";
 import { createApp } from "../src/http/app.js";
 import { createApiRouter } from "../src/http/routes.js";
+import { createAuthService } from "../src/services/authService.js";
 
+const TEST_SECRET = "test-only-token-secret-with-enough-length";
 async function withTemporaryDatabase(run) {
   const directory = await mkdtemp(resolve(tmpdir(), "ticketing-sqlite-test-"));
   const databasePath = resolve(directory, "ticketing.db");
@@ -145,8 +147,13 @@ test("SQLite data and booking inventory survive closing and reopening the databa
 test("API event data remains available after the HTTP server and repository restart", async () => {
   await withTemporaryDatabase(async (databasePath) => {
     let repository = createSqliteRepository(databasePath);
+    const organizer = await createAuthService(repository, TEST_SECRET).signup({
+      email: "persistent-organizer@example.com",
+      password: "persistent-test-password",
+      role: "organizer",
+    });
     let server = createApp({
-      router: createApiRouter({ repository }),
+      router: createApiRouter({ repository, tokenSecret: TEST_SECRET }),
     });
 
     server.listen(0, "127.0.0.1");
@@ -158,7 +165,7 @@ test("API event data remains available after the HTTP server and repository rest
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "x-user-id": "persistent-organizer",
+          authorization: `Bearer ${organizer.token}`,
         },
         body: JSON.stringify({
           title: "Server Restart Meetup",
@@ -177,7 +184,7 @@ test("API event data remains available after the HTTP server and repository rest
 
     repository = createSqliteRepository(databasePath);
     server = createApp({
-      router: createApiRouter({ repository }),
+      router: createApiRouter({ repository, tokenSecret: TEST_SECRET }),
     });
     server.listen(0, "127.0.0.1");
     await once(server, "listening");

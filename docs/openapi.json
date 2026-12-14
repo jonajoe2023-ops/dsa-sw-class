@@ -11,6 +11,162 @@
     }
   ],
   "paths": {
+    "/api/auth/signup": {
+      "post": {
+        "summary": "Create an attendee or organizer account",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Account created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION or INVALID_JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EMAIL_TAKEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "summary": "Log in and receive a signed token",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login succeeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION or INVALID_JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "summary": "Return the authenticated user",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authenticated user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health check",
@@ -39,17 +195,7 @@
     "/api/events": {
       "post": {
         "summary": "Create a draft event",
-        "parameters": [
-          {
-            "name": "x-user-id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Temporary caller identity until Build 7 authentication."
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -60,6 +206,11 @@
             }
           }
         },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Draft event created",
@@ -112,7 +263,7 @@
             }
           },
           "409": {
-            "description": "SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
             "content": {
               "application/json": {
                 "schema": {
@@ -256,7 +407,7 @@
             }
           },
           "409": {
-            "description": "SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
             "content": {
               "application/json": {
                 "schema": {
@@ -343,7 +494,7 @@
             }
           },
           "409": {
-            "description": "SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
             "content": {
               "application/json": {
                 "schema": {
@@ -376,15 +527,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "x-user-id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Temporary caller identity until Build 7 authentication."
           }
         ],
         "requestBody": {
@@ -397,6 +539,11 @@
             }
           }
         },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Ticket tier created",
@@ -449,7 +596,7 @@
             }
           },
           "409": {
-            "description": "SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
             "content": {
               "application/json": {
                 "schema": {
@@ -482,15 +629,11 @@
             "schema": {
               "type": "string"
             }
-          },
+          }
+        ],
+        "security": [
           {
-            "name": "x-user-id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Temporary caller identity until Build 7 authentication."
+            "BearerAuth": []
           }
         ],
         "responses": {
@@ -545,7 +688,7 @@
             }
           },
           "409": {
-            "description": "SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
             "content": {
               "application/json": {
                 "schema": {
@@ -578,15 +721,11 @@
             "schema": {
               "type": "string"
             }
-          },
+          }
+        ],
+        "security": [
           {
-            "name": "x-user-id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Temporary caller identity until Build 7 authentication."
+            "BearerAuth": []
           }
         ],
         "responses": {
@@ -641,7 +780,7 @@
             }
           },
           "409": {
-            "description": "SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
             "content": {
               "application/json": {
                 "schema": {
@@ -666,17 +805,7 @@
     "/api/bookings": {
       "post": {
         "summary": "Book tickets from a tier",
-        "parameters": [
-          {
-            "name": "x-user-id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Temporary caller identity until Build 7 authentication."
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -687,6 +816,11 @@
             }
           }
         },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Pending booking created",
@@ -739,7 +873,7 @@
             }
           },
           "409": {
-            "description": "SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
             "content": {
               "application/json": {
                 "schema": {
@@ -772,15 +906,11 @@
             "schema": {
               "type": "string"
             }
-          },
+          }
+        ],
+        "security": [
           {
-            "name": "x-user-id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Temporary caller identity until Build 7 authentication."
+            "BearerAuth": []
           }
         ],
         "responses": {
@@ -835,7 +965,7 @@
             }
           },
           "409": {
-            "description": "SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
             "content": {
               "application/json": {
                 "schema": {
@@ -868,15 +998,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "x-user-id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Temporary caller identity until Build 7 authentication."
           }
         ],
         "requestBody": {
@@ -889,6 +1010,11 @@
             }
           }
         },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Booking paid",
@@ -951,7 +1077,7 @@
             }
           },
           "409": {
-            "description": "SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
             "content": {
               "application/json": {
                 "schema": {
@@ -984,15 +1110,11 @@
             "schema": {
               "type": "string"
             }
-          },
+          }
+        ],
+        "security": [
           {
-            "name": "x-user-id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Temporary caller identity until Build 7 authentication."
+            "BearerAuth": []
           }
         ],
         "responses": {
@@ -1047,7 +1169,7 @@
             }
           },
           "409": {
-            "description": "SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
             "content": {
               "application/json": {
                 "schema": {
@@ -1071,7 +1193,111 @@
     }
   },
   "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
     "schemas": {
+      "SignupInput": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "attendee@example.com"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "writeOnly": true
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "attendee",
+              "organizer"
+            ],
+            "default": "attendee"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "LoginInput": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "attendee@example.com"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "AuthUser": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "attendee",
+              "organizer",
+              "staff"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "role"
+        ]
+      },
+      "AuthResult": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/AuthUser"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user",
+          "token"
+        ]
+      },
+      "MeResult": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/AuthUser"
+          }
+        },
+        "required": [
+          "user"
+        ]
+      },
       "ApiError": {
         "type": "object",
         "properties": {

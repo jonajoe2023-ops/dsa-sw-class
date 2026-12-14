@@ -14,19 +14,13 @@ const errorResponses = {
   "401": errorResponse("UNAUTHENTICATED"),
   "403": errorResponse("FORBIDDEN"),
   "404": errorResponse("NOT_FOUND"),
-  "409": errorResponse("SOLD_OUT, INVALID_STATE or INVALID_TRANSITION"),
+  "409": errorResponse("EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION"),
   default: errorResponse("INTERNAL_ERROR"),
 };
 
 const paymentDeclinedResponse = errorResponse("PAYMENT_DECLINED");
 
-const userHeader = {
-  name: "x-user-id",
-  in: "header",
-  required: true,
-  schema: { type: "string" },
-  description: "Temporary caller identity until Build 7 authentication.",
-};
+const bearerSecurity = [{ BearerAuth: [] }];
 
 function jsonBody(schema) {
   return {
@@ -39,11 +33,12 @@ function jsonBody(schema) {
   };
 }
 
-function operation(summary, { parameters = [], body, responses }) {
+function operation(summary, { parameters = [], body, responses, security }) {
   return {
     summary,
     parameters,
     ...(body ? { requestBody: jsonBody(body) } : {}),
+    ...(security ? { security } : {}),
     responses: {
       ...responses,
       ...errorResponses,
@@ -73,6 +68,76 @@ export const openApiDocument = {
   },
   servers: [{ url: "http://localhost:3000" }],
   paths: {
+    "/api/auth/signup": {
+      post: {
+        summary: "Create an attendee or organizer account",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/SignupInput" },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Account created",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/AuthResult" },
+              },
+            },
+          },
+          "400": errorResponses["400"],
+          "409": errorResponse("EMAIL_TAKEN"),
+          default: errorResponses.default,
+        },
+      },
+    },
+    "/api/auth/login": {
+      post: {
+        summary: "Log in and receive a signed token",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/LoginInput" },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Login succeeded",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/AuthResult" },
+              },
+            },
+          },
+          "401": errorResponse("INVALID_CREDENTIALS"),
+          "400": errorResponses["400"],
+          default: errorResponses.default,
+        },
+      },
+    },
+    "/api/auth/me": {
+      get: {
+        summary: "Return the authenticated user",
+        security: bearerSecurity,
+        responses: {
+          "200": {
+            description: "Authenticated user",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/MeResult" },
+              },
+            },
+          },
+          "401": errorResponses["401"],
+          default: errorResponses.default,
+        },
+      },
+    },
     "/health": {
       get: {
         summary: "Health check",
@@ -94,7 +159,7 @@ export const openApiDocument = {
     },
     "/api/events": {
       post: operation("Create a draft event", {
-        parameters: [userHeader],
+        security: bearerSecurity,
         body: "EventInput",
         responses: {
           "201": {
@@ -163,7 +228,8 @@ export const openApiDocument = {
     },
     "/api/events/{id}/tiers": {
       post: operation("Add a ticket tier", {
-        parameters: [eventId, userHeader],
+        parameters: [eventId],
+        security: bearerSecurity,
         body: "TierInput",
         responses: {
           "201": {
@@ -179,7 +245,8 @@ export const openApiDocument = {
     },
     "/api/events/{id}/publish": {
       post: operation("Publish an event", {
-        parameters: [eventId, userHeader],
+        parameters: [eventId],
+        security: bearerSecurity,
         responses: {
           "200": {
             description: "Event published",
@@ -194,7 +261,8 @@ export const openApiDocument = {
     },
     "/api/events/{id}/unpublish": {
       post: operation("Unpublish an event", {
-        parameters: [eventId, userHeader],
+        parameters: [eventId],
+        security: bearerSecurity,
         responses: {
           "200": {
             description: "Event unpublished",
@@ -209,7 +277,7 @@ export const openApiDocument = {
     },
     "/api/bookings": {
       post: operation("Book tickets from a tier", {
-        parameters: [userHeader],
+        security: bearerSecurity,
         body: "BookingInput",
         responses: {
           "201": {
@@ -225,7 +293,8 @@ export const openApiDocument = {
     },
     "/api/bookings/{reference}": {
       get: operation("Get a booking owned by the caller", {
-        parameters: [bookingReference, userHeader],
+        parameters: [bookingReference],
+        security: bearerSecurity,
         responses: {
           "200": {
             description: "Booking details",
@@ -240,7 +309,8 @@ export const openApiDocument = {
     },
     "/api/bookings/{reference}/pay": {
       post: operation("Pay for a booking with a mock payment token", {
-        parameters: [bookingReference, userHeader],
+        parameters: [bookingReference],
+        security: bearerSecurity,
         body: "PaymentInput",
         responses: {
           "200": {
@@ -257,7 +327,8 @@ export const openApiDocument = {
     },
     "/api/bookings/{reference}/cancel": {
       post: operation("Cancel an unpaid booking", {
-        parameters: [bookingReference, userHeader],
+        parameters: [bookingReference],
+        security: bearerSecurity,
         responses: {
           "200": {
             description: "Booking cancelled",
@@ -272,7 +343,55 @@ export const openApiDocument = {
     },
   },
   components: {
+    securitySchemes: {
+      BearerAuth: {
+        type: "http",
+        scheme: "bearer",
+        bearerFormat: "JWT",
+      },
+    },
     schemas: {
+      SignupInput: {
+        type: "object",
+        properties: {
+          email: { type: "string", format: "email", example: "attendee@example.com" },
+          password: { type: "string", minLength: 8, writeOnly: true },
+          role: { type: "string", enum: ["attendee", "organizer"], default: "attendee" },
+        },
+        required: ["email", "password"],
+      },
+      LoginInput: {
+        type: "object",
+        properties: {
+          email: { type: "string", format: "email", example: "attendee@example.com" },
+          password: { type: "string", minLength: 8, writeOnly: true },
+        },
+        required: ["email", "password"],
+      },
+      AuthUser: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          email: { type: "string", format: "email" },
+          role: { type: "string", enum: ["attendee", "organizer", "staff"] },
+        },
+        required: ["id", "email", "role"],
+      },
+      AuthResult: {
+        type: "object",
+        properties: {
+          user: { $ref: "#/components/schemas/AuthUser" },
+          token: { type: "string" },
+        },
+        required: ["user", "token"],
+      },
+      MeResult: {
+        type: "object",
+        properties: {
+          user: { $ref: "#/components/schemas/AuthUser" },
+        },
+        required: ["user"],
+      },
       ApiError: {
         type: "object",
         properties: {

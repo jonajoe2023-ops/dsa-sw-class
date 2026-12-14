@@ -4,6 +4,8 @@ import { createEventService } from "../services/eventService.js";
 import { createMockPaymentGateway } from "../lib/mockPaymentGateway.js";
 import { DomainError } from "../domain/errors.js";
 import { createRouter } from "./router.js";
+import { registerAuthRoutes } from "../routes/auth.js";
+import { createAuthService } from "../services/authService.js";
 
 function response(statusCode, body) {
   return { statusCode, body };
@@ -40,30 +42,56 @@ function searchCriteria(url) {
   return { criteria, sortBy: url.searchParams.get("sort") ?? "date" };
 }
 
+async function authenticatedUser(authService, request) {
+  const { user } = await authService.me(request.headers.authorization);
+  return user;
+}
+
+async function authenticatedUserId(authService, request) {
+  const user = await authenticatedUser(authService, request);
+  return user.id;
+}
+
+function requireRole(user, role) {
+  if (user.role !== role) {
+    throw new DomainError(
+      `This action requires the ${role} role`,
+      "FORBIDDEN",
+    );
+  }
+}
+
 export function createApiRouter({
   repository = createMemoryRepository(),
   paymentGateway = createMockPaymentGateway(),
+  tokenSecret,
 } = {}) {
   const router = createRouter();
   const events = createEventService(repository);
   const bookings = createBookingService(repository, paymentGateway);
+  const authService = createAuthService(repository, tokenSecret);
 
   router
-    .add("POST", "/api/events", async ({ request: req, body }) =>
-      response(201, await events.create(body, req.headers["x-user-id"])),
-    )
-    .add("POST", "/api/events/:id/tiers", async ({ request: req, params, body }) =>
-      response(
-        201,
-        await events.addTier(params.id, body, req.headers["x-user-id"]),
-      ),
-    )
-    .add("POST", "/api/events/:id/publish", async ({ request: req, params }) =>
-      response(200, await events.publish(params.id, req.headers["x-user-id"])),
-    )
-    .add("POST", "/api/events/:id/unpublish", async ({ request: req, params }) =>
-      response(200, await events.unpublish(params.id, req.headers["x-user-id"])),
-    )
+    .add("POST", "/api/events", async ({ request, body }) => {
+      const user = await authenticatedUser(authService, request);
+      requireRole(user, "organizer");
+      return response(201, await events.create(body, user.id));
+    })
+    .add("POST", "/api/events/:id/tiers", async ({ request, params, body }) => {
+      const user = await authenticatedUser(authService, request);
+      requireRole(user, "organizer");
+      return response(201, await events.addTier(params.id, body, user.id));
+    })
+    .add("POST", "/api/events/:id/publish", async ({ request, params }) => {
+      const user = await authenticatedUser(authService, request);
+      requireRole(user, "organizer");
+      return response(200, await events.publish(params.id, user.id));
+    })
+    .add("POST", "/api/events/:id/unpublish", async ({ request, params }) => {
+      const user = await authenticatedUser(authService, request);
+      requireRole(user, "organizer");
+      return response(200, await events.unpublish(params.id, user.id));
+    })
     .add("GET", "/api/events", async ({ url }) => {
       const { criteria, sortBy } = searchCriteria(url);
       return response(200, { events: await events.search(criteria, sortBy) });
@@ -71,37 +99,34 @@ export function createApiRouter({
     .add("GET", "/api/events/:id", async ({ params }) =>
       response(200, await events.getById(params.id)),
     )
-    .add("POST", "/api/bookings", async ({ request: req, body }) =>
-      response(201, await bookings.book(body, req.headers["x-user-id"])),
-    )
-    .add("GET", "/api/bookings/:reference", async ({ request: req, params }) =>
-      response(
-        200,
-        await bookings.get(params.reference, req.headers["x-user-id"]),
-      ),
-    )
+    .add("POST", "/api/bookings", async ({ request, body }) => {
+      const userId = await authenticatedUserId(authService, request);
+      return response(201, await bookings.book(body, userId));
+    })
+    .add("GET", "/api/bookings/:reference", async ({ request, params }) => {
+      const userId = await authenticatedUserId(authService, request);
+      return response(200, await bookings.get(params.reference, userId));
+    })
     .add(
       "POST",
       "/api/bookings/:reference/pay",
-      async ({ request: req, params, body }) =>
-        response(
+      async ({ request, params, body }) => {
+        const userId = await authenticatedUserId(authService, request);
+        return response(
           200,
-          await bookings.pay(
-            params.reference,
-            body,
-            req.headers["x-user-id"],
-          ),
-        ),
+          await bookings.pay(params.reference, body, userId),
+        );
+      },
     )
     .add(
       "POST",
       "/api/bookings/:reference/cancel",
-      async ({ request: req, params }) =>
-        response(
-          200,
-          await bookings.cancel(params.reference, req.headers["x-user-id"]),
-        ),
+      async ({ request, params }) => {
+        const userId = await authenticatedUserId(authService, request);
+        return response(200, await bookings.cancel(params.reference, userId));
+      },
     );
+  registerAuthRoutes(router, authService);
 
   return router;
 }

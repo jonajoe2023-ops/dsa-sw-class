@@ -19,5 +19,14 @@ export function getConfig(environment = process.env) {
     throw new Error("DATABASE_PATH must be a non-empty path");
   }
 
-  return { port, databasePath: resolve(databasePath) };
+  const tokenSecret = environment.TOKEN_SECRET;
+  if (tokenSecret !== undefined && (typeof tokenSecret !== "string" || tokenSecret.trim() === "")) {
+    throw new Error("TOKEN_SECRET must be a non-empty string");
+  }
+
+  return {
+    port,
+    databasePath: resolve(databasePath),
+    tokenSecret: tokenSecret?.trim() || null,
+  };
 }

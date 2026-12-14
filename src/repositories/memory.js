@@ -1,8 +1,32 @@
 export function createMemoryRepository() {
   const events = new Map();
   const bookings = new Map();
+  const users = new Map();
+  const usersByEmail = new Map();
 
   return {
+    async findUserById(userId) {
+      return users.get(userId) ?? null;
+    },
+
+    async findUserByEmail(email) {
+      return usersByEmail.get(email) ?? null;
+    },
+
+    async saveUser(user) {
+      if (
+        usersByEmail.has(user.email) &&
+        usersByEmail.get(user.email).id !== user.id
+      ) {
+        const error = new Error("Email already registered");
+        error.code = "EMAIL_TAKEN";
+        throw error;
+      }
+      users.set(user.id, user);
+      usersByEmail.set(user.email, user);
+      return user;
+    },
+
     async findEventById(eventId) {
       return events.get(eventId) ?? null;
     },

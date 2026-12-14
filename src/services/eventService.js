@@ -11,7 +11,7 @@ import { searchEvents } from "../domain/eventSearch.js";
 
 function requireUserId(userId) {
   if (typeof userId !== "string" || userId.trim() === "") {
-    throw new DomainError("x-user-id header is required", "UNAUTHENTICATED");
+    throw new DomainError("Authenticated user is required", "UNAUTHENTICATED");
   }
   return userId.trim();
 }

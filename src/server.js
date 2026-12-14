@@ -6,10 +6,13 @@ import { createApiRouter } from "./http/routes.js";
 import { createSqliteRepository } from "./repositories/sqlite.js";
 
 export function startServer() {
-  const { port, databasePath } = getConfig();
+  const { port, databasePath, tokenSecret } = getConfig();
+  if (!tokenSecret) {
+    throw new Error("TOKEN_SECRET is required to start the server");
+  }
   const repository = createSqliteRepository(databasePath);
   const server = createApp({
-    router: createApiRouter({ repository }),
+    router: createApiRouter({ repository, tokenSecret }),
   });
   server.once("close", () => {
     void repository.close();
