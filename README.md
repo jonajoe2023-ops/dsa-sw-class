@@ -157,10 +157,29 @@ docs/              milestones, user stories and API examples
 ## Build 4: try the API
 
 ```bash
+export TOKEN_SECRET=replace-with-a-local-development-secret
 npm start
 ```
 
 Open http://localhost:3000/docs for the API docs. Every route, its inputs and its errors are listed there, and you can send test requests from the page. The page is built from the OpenAPI document in `src/http/openapi.js`, served at `/openapi.json`, so change that file whenever you change a route.
+
+On PowerShell, set the environment variable in the same terminal before starting the server:
+
+```powershell
+$env:TOKEN_SECRET = "replace-with-a-local-development-secret"
+npm start
+```
+
+For the PowerShell commands in Build 5, set the variable in the same terminal before running `npm start`:
+
+```powershell
+$env:TOKEN_SECRET = "replace-with-a-local-development-secret"
+npm run seed
+npm start
+npm run oversell
+```
+
+Use a private, strong value outside local development. Do not put real secrets in source files or commit them.
 
 To use Hoppscotch, import `docs/hoppscotch/build-4.collection.json` (Collections, then Import, then Hoppscotch) and `docs/hoppscotch/local.environment.json` (Environments, then Import), select the environment, and run the folders in order. Each request saves the ids that the next one needs. You can also import `docs/openapi.json` into Hoppscotch, Postman or Insomnia; regenerate it with `npm run export:openapi`.
 
@@ -170,10 +189,32 @@ For a walkthrough in the terminal, follow [docs/api-examples.md](docs/api-exampl
 
 ```bash
 npm run seed       # once: adds a few published events to data/ticketing.db
-npm start          # the API now keeps its data after a restart
+TOKEN_SECRET=replace-with-a-local-development-secret npm start
 npm run oversell   # 50 people try to book the last seat at the same moment
 ```
 
 `npm run oversell` runs the race twice. The Build 4 way (read the tier, check in JavaScript, then save) lets all 50 bookings through. The Build 5 way takes the seats with one atomic statement, `UPDATE ticket_tiers SET sold = sold + ? WHERE id = ? AND sold + ? <= capacity`, and only the request that changed a row gets the seat: 1 succeeds, 49 get `SOLD_OUT`. `test/oversell.test.js` proves it, and fails if the fix is removed.
 
 The server's database lives in `data/ticketing.db` (set `DATABASE_PATH` to use another file). Delete the `data/` folder to start again. The schema, with its PRIMARY KEY, FOREIGN KEY, UNIQUE and CHECK constraints, is in `src/db/schema.sql`.
+
+## Build 7: login, roles and connected frontend
+
+Set `TOKEN_SECRET` in the environment, then run `npm start`. The website is at
+http://localhost:3000. Use **Sign in / Sign up** to create an attendee or
+organizer account. Attendees can book and view their own tickets; organizers
+can create events, add ticket tiers, edit their event details, and publish or
+unpublish their events. The server verifies the Bearer token and role for
+protected operations; frontend role checks only guide navigation and do not
+replace server authorization.
+
+The browser keeps the signed token in tab-scoped `sessionStorage` and sends it
+to protected API routes as `Authorization: Bearer <token>`. Logging out clears
+the browser's session; it does not revoke the signed token on the server, so
+the token can remain valid until its one-hour expiry. An expired token is
+cleared when the API returns `UNAUTHENTICATED`, and the user is sent back to
+sign in.
+
+The frontend now uses the real API and mock payment tokens. Build 8 has not
+implemented server-side expiry yet, so checkout does not promise a seat-hold
+countdown or automatic expiry. The older Build 6 mock-only behavior remains
+covered separately by its tests.

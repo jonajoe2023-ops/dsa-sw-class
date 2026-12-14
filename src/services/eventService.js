@@ -5,6 +5,7 @@ import {
   listEventSummaries,
   publishEvent,
   unpublishEvent,
+  updateEvent as updateDomainEvent,
 } from "../domain/inventory.js";
 import { DomainError } from "../domain/errors.js";
 import { searchEvents } from "../domain/eventSearch.js";
@@ -101,6 +102,25 @@ export function createEventService(repository) {
       });
       await repository.saveTier(eventId, tier);
       return tierResponse(tier);
+    },
+
+    async update(eventId, input, userId) {
+      const organizerId = requireUserId(userId);
+      requireObject(input, "event");
+      const event = await repository.findEventById(eventId);
+      if (!event) {
+        throw new DomainError("Event not found", "NOT_FOUND");
+      }
+      requireOwner(event, organizerId);
+
+      updateDomainEvent(domainStore([event]), eventId, {
+        title: input.title,
+        city: input.city,
+        venue: input.venue,
+        date: input.startsAt,
+      });
+      await repository.saveEvent(event);
+      return eventResponse(event);
     },
 
     async publish(eventId, userId) {

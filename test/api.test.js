@@ -795,6 +795,138 @@ test("event and booking routes require verified Bearer identity, not x-user-id",
   });
 });
 
+test("organizers can edit their own event details but not another organizer's", async () => {
+  const server = createApp({
+    router: createApiRouter({ tokenSecret: TEST_SECRET }),
+  });
+
+  await withServer(server, async (baseUrl) => {
+    const organizer = await registerIdentity(baseUrl, "edit-event-owner", "organizer");
+    const otherOrganizer = await registerIdentity(
+      baseUrl,
+      "edit-event-other-owner",
+      "organizer",
+    );
+    await registerIdentity(baseUrl, "edit-event-attendee", "attendee");
+
+    const created = await send(`${baseUrl}/api/events`, {
+      method: "POST",
+      userId: "edit-event-owner",
+      body: {
+        title: "Original Event",
+        city: "Lagos",
+        venue: "Original Hall",
+        startsAt: "2026-12-05T17:00:00Z",
+      },
+    });
+    const tier = await send(`${baseUrl}/api/events/${created.body.id}/tiers`, {
+      method: "POST",
+      userId: "edit-event-owner",
+      body: { name: "General", priceCents: 500000, capacity: 10 },
+    });
+    await send(`${baseUrl}/api/events/${created.body.id}/publish`, {
+      method: "POST",
+      userId: "edit-event-owner",
+    });
+
+    const updated = await send(`${baseUrl}/api/events/${created.body.id}`, {
+      method: "PUT",
+      userId: "edit-event-owner",
+      body: {
+        title: "Updated Event",
+        city: "Abuja",
+        venue: "Updated Hall",
+        startsAt: "2027-01-15T19:00:00Z",
+      },
+    });
+    assert.equal(updated.status, 200);
+    assert.deepEqual(
+      {
+        title: updated.body.title,
+        city: updated.body.city,
+        venue: updated.body.venue,
+        startsAt: updated.body.startsAt,
+        status: updated.body.status,
+        tierId: updated.body.tiers[0].id,
+      },
+      {
+        title: "Updated Event",
+        city: "Abuja",
+        venue: "Updated Hall",
+        startsAt: "2027-01-15T19:00:00Z",
+        status: "published",
+        tierId: tier.body.id,
+      },
+    );
+
+    assertError(
+      await send(`${baseUrl}/api/events/${created.body.id}`, {
+        method: "PUT",
+        userId: "edit-event-other-owner",
+        xUserId: organizer.user.id,
+        body: {
+          title: "Impersonated edit",
+          city: "Lagos",
+          venue: "Hall",
+          startsAt: "2027-01-15",
+        },
+      }),
+      403,
+      "FORBIDDEN",
+    );
+    assertError(
+      await send(`${baseUrl}/api/events/${created.body.id}`, {
+        method: "PUT",
+        userId: "edit-event-attendee",
+        body: {
+          title: "Attendee edit",
+          city: "Lagos",
+          venue: "Hall",
+          startsAt: "2027-01-15",
+        },
+      }),
+      403,
+      "FORBIDDEN",
+    );
+    assertError(
+      await send(`${baseUrl}/api/events/${created.body.id}`, {
+        method: "PUT",
+        xUserId: organizer.user.id,
+        body: {
+          title: "Header-only edit",
+          city: "Lagos",
+          venue: "Hall",
+          startsAt: "2027-01-15",
+        },
+      }),
+      401,
+      "UNAUTHENTICATED",
+    );
+    assertError(
+      await send(`${baseUrl}/api/events/${created.body.id}`, {
+        method: "PUT",
+        userId: "edit-event-owner",
+        body: {
+          title: "Invalid edit",
+          city: "Lagos",
+          venue: "Hall",
+          startsAt: "2026-02-30",
+        },
+      }),
+      400,
+      "VALIDATION",
+    );
+    assert.equal(
+      (
+        await send(`${baseUrl}/api/events/${created.body.id}`, {
+          userId: "edit-event-owner",
+        })
+      ).body.title,
+      "Updated Event",
+    );
+  });
+});
+
 test("attendees can list only their own bookings", async () => {
   const server = createApp({
     router: createApiRouter({ tokenSecret: TEST_SECRET }),
@@ -1039,6 +1171,7 @@ test("health, OpenAPI and API documentation endpoints are available", async () =
     assert.equal(openapi.status, 200);
     assert.equal(openapi.body.openapi, "3.1.0");
     assert.ok(openapi.body.paths["/api/events"].post);
+    assert.ok(openapi.body.paths["/api/events/{id}"].put);
     assert.ok(openapi.body.paths["/api/bookings/{reference}/pay"].post);
     assert.ok(openapi.body.paths["/api/bookings"].get);
     assert.ok(openapi.body.paths["/api/organizer/events"].get);

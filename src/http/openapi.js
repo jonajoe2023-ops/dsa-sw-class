@@ -64,7 +64,7 @@ export const openApiDocument = {
   info: {
     title: "Event Ticketing Platform API",
     version: "1.0.0",
-    description: "Build 4 REST API. Data is held in memory and payments are simulated.",
+    description: "SQLite-backed ticketing API with Bearer authentication and simulated payments.",
   },
   servers: [{ url: "http://localhost:3000" }],
   paths: {
@@ -217,6 +217,21 @@ export const openApiDocument = {
         responses: {
           "200": {
             description: "Event details",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/Event" },
+              },
+            },
+          },
+        },
+      }),
+      put: operation("Update an event owned by the authenticated organizer", {
+        parameters: [eventId],
+        security: bearerSecurity,
+        body: "EventInput",
+        responses: {
+          "200": {
+            description: "Updated event details",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/Event" },

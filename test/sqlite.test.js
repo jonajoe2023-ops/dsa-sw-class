@@ -122,6 +122,16 @@ test("SQLite data and booking inventory survive closing and reopening the databa
       { tierId: tier.id, quantity: 2 },
       "attendee",
     );
+    await eventService.update(
+      event.id,
+      {
+        title: "Updated Persistent Meetup",
+        city: "Abuja",
+        venue: "Updated Hall",
+        startsAt: "2027-01-15T17:00:00Z",
+      },
+      "organizer",
+    );
     await repository.close();
 
     repository = createSqliteRepository(databasePath);
@@ -133,7 +143,10 @@ test("SQLite data and booking inventory survive closing and reopening the databa
       );
 
       assert.equal(restoredEvent.status, "PUBLISHED");
-      assert.equal(restoredEvent.title, "Persistent Meetup");
+      assert.equal(restoredEvent.title, "Updated Persistent Meetup");
+      assert.equal(restoredEvent.city, "Abuja");
+      assert.equal(restoredEvent.venue, "Updated Hall");
+      assert.equal(restoredEvent.date, "2027-01-15T17:00:00Z");
       assert.equal(restoredTier.sold, 2);
       assert.equal(restoredTier.seatsLeft, 2);
       assert.equal(restoredBooking.status, "pending");

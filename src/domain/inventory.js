@@ -60,8 +60,7 @@ export function createStore() {
   };
 }
 
-export function createEvent(store, eventDetails) {
-  requireObject(store, "store");
+function validateEventDetails(eventDetails) {
   requireObject(eventDetails, "eventDetails");
   requireNonEmptyString(eventDetails.title, "title");
   requireNonEmptyString(eventDetails.city, "city");
@@ -69,6 +68,11 @@ export function createEvent(store, eventDetails) {
   if (parseIsoDate(eventDetails.date) === null) {
     throw new DomainError("date must be a valid ISO date", "VALIDATION");
   }
+}
+
+export function createEvent(store, eventDetails) {
+  requireObject(store, "store");
+  validateEventDetails(eventDetails);
 
   const event = {
     id: newId(),
@@ -81,6 +85,18 @@ export function createEvent(store, eventDetails) {
   };
 
   store.events.set(event.id, event);
+  return event;
+}
+
+export function updateEvent(store, eventId, eventDetails) {
+  requireObject(store, "store");
+  const event = findEvent(store, eventId);
+  validateEventDetails(eventDetails);
+
+  event.title = eventDetails.title;
+  event.city = eventDetails.city;
+  event.venue = eventDetails.venue;
+  event.date = eventDetails.date;
   return event;
 }
 

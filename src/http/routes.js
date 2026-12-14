@@ -82,6 +82,11 @@ export function createApiRouter({
       requireRole(user, "organizer");
       return response(201, await events.addTier(params.id, body, user.id));
     })
+    .add("PUT", "/api/events/:id", async ({ request, params, body }) => {
+      const user = await authenticatedUser(authService, request);
+      requireRole(user, "organizer");
+      return response(200, await events.update(params.id, body, user.id));
+    })
     .add("POST", "/api/events/:id/publish", async ({ request, params }) => {
       const user = await authenticatedUser(authService, request);
       requireRole(user, "organizer");
