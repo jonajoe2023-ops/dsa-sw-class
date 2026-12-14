@@ -4,8 +4,17 @@ import { el } from "./ui.js";
 
 export async function initializeNavigation(root = document.querySelector(".site-header nav")) {
   if (!root) return;
+  const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  const themeToggle = el("button", {
+    className: "button button-secondary nav-theme-toggle",
+    type: "button",
+    "data-theme-toggle": true,
+    "aria-pressed": String(theme === "dark"),
+    "aria-label": `Switch to ${theme === "dark" ? "light" : "dark"} mode`,
+  }, `${theme === "dark" ? "Dark" : "Light"} mode`);
   root.replaceChildren(
     el("a", { href: "/" }, "Browse events"),
+    themeToggle,
   );
 
   let user = getSession()?.user ?? null;

@@ -3,72 +3,103 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Find events and book tickets in Nigeria.">
-    <title>Event Ticketing Platform | Find events</title>
+    <meta name="description" content="Discover events and book tickets with EVENTLINE.">
+    <meta name="theme-color" content="#080d18">
+    <link rel="preconnect" href="https://images.unsplash.com">
+    <title>EVENTLINE | Discover events</title>
+    <script src="/js/theme.js"></script>
     <link rel="stylesheet" href="/css/styles.css">
     <script type="module" src="/js/pages/home.js"></script>
   </head>
   <body>
-    <header class="site-header">
-      <a class="brand" href="/">Eventline</a>
+    <header class="site-header home-header">
+      <a class="brand" href="/" aria-label="EVENTLINE home">EVENTLINE</a>
       <nav aria-label="Main navigation">
-        <a href="/">Browse events</a>
+        <a href="#events">Explore events</a>
         <a href="/login.html">Sign in / Sign up</a>
       </nav>
     </header>
-    <main class="page-shell" id="home-page">
-      <section class="hero">
-        <p class="eyebrow">Find your next experience</p>
-        <h1>Events worth going out for</h1>
-        <p>Browse local events, compare ticket tiers, and reserve your place.</p>
+    <main class="page-shell home-shell" id="home-page">
+      <section class="home-hero" aria-labelledby="home-hero-title" data-reveal>
+        <img
+          class="home-hero-image"
+          data-src="https://images.unsplash.com/photo-1501386761578-eac5c94b800a?auto=format&amp;fit=crop&amp;w=1800&amp;q=85"
+          alt="A crowd enjoying a live music performance at an outdoor event."
+          fetchpriority="high"
+        >
+        <div class="home-hero-content">
+          <p class="eyebrow">Lagos, Nigeria · Live experiences</p>
+          <h1 id="home-hero-title">Make room for something unforgettable.</h1>
+          <p>Find your next live show, food market, or meetup in Lagos and beyond.</p>
+          <a class="button button-light" href="#events">Explore events</a>
+        </div>
+        <p class="home-hero-note" aria-hidden="true">Your next story starts here</p>
+        <p class="home-hero-fallback" role="img" aria-label="Live event photograph unavailable">
+          Live events, all in one place
+        </p>
       </section>
 
-      <section class="panel" aria-labelledby="filters-heading">
-        <h2 id="filters-heading">Find an event</h2>
-        <form id="search-form" class="filter-grid">
-          <div class="field">
-            <label for="search-query">Search title or venue</label>
-            <input id="search-query" name="q" type="search" autocomplete="off">
+      <section class="events-section" id="events" aria-labelledby="results-heading">
+        <div class="events-section-heading" data-reveal>
+          <div>
+            <p class="eyebrow">Find your next experience</p>
+            <h2 id="results-heading">Events worth going out for</h2>
+            <p class="muted">Search the calendar and find the right ticket for you.</p>
           </div>
-          <div class="field">
-            <label for="search-city">City</label>
-            <input id="search-city" name="city" type="text" autocomplete="address-level2">
-          </div>
-          <div class="field">
-            <label for="search-from">From</label>
-            <input id="search-from" name="from" type="date">
-          </div>
-          <div class="field">
-            <label for="search-to">To</label>
-            <input id="search-to" name="to" type="date">
-          </div>
-          <div class="field">
-            <label for="search-max-price">Maximum price (₦)</label>
-            <input id="search-max-price" name="maxPrice" type="number" min="0" step="0.01" inputmode="decimal">
-          </div>
-          <div class="field">
-            <label for="search-sort">Sort by</label>
-            <select id="search-sort" name="sort">
-              <option value="date">Date: earliest first</option>
-              <option value="price">Price: lowest first</option>
-              <option value="availability">Availability: most seats</option>
-            </select>
-          </div>
-          <label class="checkbox-field" for="search-available">
-            <input id="search-available" name="onlyAvailable" type="checkbox">
-            Show events with seats available
-          </label>
-          <div class="filter-actions">
-            <button class="button button-primary" type="submit">Search events</button>
-            <button class="button button-secondary" id="reset-search" type="reset">Clear filters</button>
-          </div>
-        </form>
-      </section>
+        </div>
 
-      <p class="status-message" id="search-status" role="status" aria-live="polite"></p>
-      <section aria-labelledby="results-heading">
-        <h2 id="results-heading">Upcoming events</h2>
-        <div class="event-grid" id="event-results"></div>
+        <section class="panel home-search-panel" aria-labelledby="filters-heading" data-reveal>
+          <div class="search-panel-heading">
+            <div>
+              <h3 id="filters-heading">Find an event</h3>
+              <p class="muted">Filter by name, location, date, price, or availability.</p>
+            </div>
+          </div>
+          <form id="search-form" class="filter-grid home-filter-grid">
+            <div class="field search-query-field">
+              <label for="search-query">Search title or venue</label>
+              <input id="search-query" name="q" type="search" autocomplete="off" placeholder="Try live music or a venue">
+            </div>
+            <div class="field">
+              <label for="search-city">City</label>
+              <input id="search-city" name="city" type="text" autocomplete="address-level2" placeholder="e.g. Lagos">
+            </div>
+            <div class="field">
+              <label for="search-max-price">Maximum price (₦)</label>
+              <input id="search-max-price" name="maxPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Any price">
+            </div>
+            <div class="field">
+              <label for="search-from">From</label>
+              <input id="search-from" name="from" type="date">
+            </div>
+            <div class="field">
+              <label for="search-to">To</label>
+              <input id="search-to" name="to" type="date">
+            </div>
+            <div class="field">
+              <label for="search-sort">Sort by</label>
+              <select id="search-sort" name="sort">
+                <option value="date">Date: earliest first</option>
+                <option value="price">Price: lowest first</option>
+                <option value="availability">Availability: most seats</option>
+              </select>
+            </div>
+            <label class="checkbox-field home-availability-filter" for="search-available">
+              <input id="search-available" name="onlyAvailable" type="checkbox">
+              Show events with seats available
+            </label>
+            <div class="filter-actions home-filter-actions">
+              <button class="button button-primary" type="submit">Search events</button>
+              <button class="button button-secondary" id="reset-search" type="reset">Clear filters</button>
+            </div>
+          </form>
+        </section>
+
+        <div class="results-heading" data-reveal>
+          <h3>Upcoming events</h3>
+          <p class="status-message" id="search-status" role="status" aria-live="polite"></p>
+        </div>
+        <div class="event-grid home-event-grid" id="event-results" aria-live="polite"></div>
       </section>
     </main>
     <footer class="site-footer">

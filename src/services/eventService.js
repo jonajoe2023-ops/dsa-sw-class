@@ -50,6 +50,9 @@ function eventResponse(event, { includeTiers = true } = {}) {
     city: event.city,
     venue: event.venue,
     startsAt: event.date,
+    description: event.description ?? "",
+    category: event.category ?? "",
+    coverImageUrl: event.coverImageUrl ?? "",
     status: event.status.toLowerCase(),
   };
   if (includeTiers) {
@@ -79,6 +82,9 @@ export function createEventService(repository) {
         city: input.city,
         venue: input.venue,
         date: input.startsAt,
+        description: input.description,
+        category: input.category,
+        coverImageUrl: input.coverImageUrl,
       });
       event.organizerId = organizerId;
       await repository.saveEvent(event);
@@ -118,6 +124,9 @@ export function createEventService(repository) {
         city: input.city,
         venue: input.venue,
         date: input.startsAt,
+        description: input.description,
+        category: input.category,
+        coverImageUrl: input.coverImageUrl,
       });
       await repository.saveEvent(event);
       return eventResponse(event);

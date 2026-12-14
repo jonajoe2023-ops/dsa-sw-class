@@ -4,6 +4,10 @@ import { getConfig } from "./config.js";
 import { createApp } from "./http/app.js";
 import { createApiRouter } from "./http/routes.js";
 import { createSqliteRepository } from "./repositories/sqlite.js";
+import { createMaintenanceJob } from "./jobs/maintenance.js";
+import { createSeatService } from "./services/seatService.js";
+
+export const MAINTENANCE_INTERVAL_MS = 60 * 1000;
 
 export function startServer() {
   const { port, databasePath, tokenSecret } = getConfig();
@@ -11,10 +15,18 @@ export function startServer() {
     throw new Error("TOKEN_SECRET is required to start the server");
   }
   const repository = createSqliteRepository(databasePath);
+  const seatService = createSeatService(repository);
+  const maintenance = createMaintenanceJob(repository, { seatService });
   const server = createApp({
-    router: createApiRouter({ repository, tokenSecret }),
+    router: createApiRouter({ repository, tokenSecret, seatService }),
   });
+  const maintenanceTimer = setInterval(() => {
+    maintenance.run().catch((error) => {
+      console.error("Booking maintenance job failed:", error);
+    });
+  }, MAINTENANCE_INTERVAL_MS);
   server.once("close", () => {
+    clearInterval(maintenanceTimer);
     void repository.close();
   });
 

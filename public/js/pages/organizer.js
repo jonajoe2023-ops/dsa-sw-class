@@ -9,6 +9,7 @@ import {
 } from "../api.js";
 import { el, formatPrice, parseNairaToKobo } from "../ui.js";
 import { getSession, getToken, redirectToLogin } from "../session.js";
+import { observeRevealElements } from "../reveal.js";
 
 function localDateTime(value) {
   const date = new Date(value);
@@ -120,11 +121,15 @@ function eventCard(event, { onEdit, onAddTier, onChangeStatus }) {
         onclick: () => void onChangeStatus(event.id, "publish"),
       }, "Publish");
 
-  return el("article", { className: "organizer-event-card" }, [
+  return el("article", { className: "organizer-event-card", "data-reveal": true }, [
     el("div", { className: "booking-card-heading" }, [
       el("h2", {}, event.title),
       el("span", { className: `booking-status booking-status-${event.status}` }, event.status),
     ]),
+    el("p", { className: "event-category" }, event.category || "Category not provided"),
+    event.description
+      ? el("p", { className: "muted event-description" }, event.description)
+      : el("p", { className: "muted event-description" }, "No description provided."),
     el("p", { className: "muted" }, `${event.city} · ${event.venue}`),
     el("p", {}, new Date(event.startsAt).toLocaleString("en-NG", {
       dateStyle: "medium",
@@ -150,6 +155,7 @@ function eventCard(event, { onEdit, onAddTier, onChangeStatus }) {
 
 export async function initializeOrganizer(root = document.querySelector("#organizer-page")) {
   if (!root) return;
+  observeRevealElements(root);
   const status = root.querySelector("#organizer-status");
   const eventList = root.querySelector("#organizer-events");
   const form = root.querySelector("#event-form");
@@ -186,6 +192,7 @@ export async function initializeOrganizer(root = document.querySelector("#organi
           }),
         ),
       );
+      observeRevealElements(eventList);
       status.textContent = message ?? (
         events.length === 0
           ? "You have not created any events yet."
@@ -202,6 +209,9 @@ export async function initializeOrganizer(root = document.querySelector("#organi
     form.elements.title.value = event.title;
     form.elements.city.value = event.city;
     form.elements.venue.value = event.venue;
+    form.elements.category.value = event.category ?? "";
+    form.elements.description.value = event.description ?? "";
+    form.elements.coverImageUrl.value = event.coverImageUrl ?? "";
     form.elements.startsAt.value = localDateTime(event.startsAt);
     root.querySelector("#event-form-heading").textContent = "Edit event details";
     saveButton.textContent = "Save changes";
@@ -244,6 +254,9 @@ export async function initializeOrganizer(root = document.querySelector("#organi
         title: values.get("title").trim(),
         city: values.get("city").trim(),
         venue: values.get("venue").trim(),
+        category: values.get("category").trim(),
+        description: values.get("description").trim(),
+        coverImageUrl: values.get("coverImageUrl").trim(),
         startsAt: apiDateTime(values.get("startsAt")),
       };
       if (editingId.value) {

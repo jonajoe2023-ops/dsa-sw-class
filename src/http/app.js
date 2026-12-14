@@ -35,12 +35,18 @@ function errorResponse(error) {
       UNAUTHENTICATED: 401,
       INVALID_CREDENTIALS: 401,
       PAYMENT_DECLINED: 402,
+      REFUND_FAILED: 502,
       FORBIDDEN: 403,
       NOT_FOUND: 404,
       EMAIL_TAKEN: 409,
       SOLD_OUT: 409,
       INVALID_STATE: 409,
       INVALID_TRANSITION: 409,
+      EVENT_STARTED: 409,
+      BOOKING_EXPIRED: 409,
+      NOT_SOLD_OUT: 409,
+      ALREADY_ON_WAITLIST: 409,
+      OFFER_EXPIRED: 409,
     };
     const statusCode = statusByCode[error.code] ?? 400;
     return { statusCode, code: error.code, message: error.message };

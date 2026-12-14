@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Event Ticketing Platform API",
+    "title": "EVENTLINE API",
     "version": "1.0.0",
-    "description": "SQLite-backed ticketing API with Bearer authentication and simulated payments."
+    "description": "Group 150's SQLite-backed EVENTLINE ticketing API with Bearer authentication and simulated payments."
   },
   "servers": [
     {
@@ -263,7 +263,17 @@
             }
           },
           "409": {
-            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "REFUND_FAILED",
             "content": {
               "application/json": {
                 "schema": {
@@ -407,7 +417,17 @@
             }
           },
           "409": {
-            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "REFUND_FAILED",
             "content": {
               "application/json": {
                 "schema": {
@@ -494,7 +514,17 @@
             }
           },
           "409": {
-            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "REFUND_FAILED",
             "content": {
               "application/json": {
                 "schema": {
@@ -594,7 +624,17 @@
             }
           },
           "409": {
-            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "REFUND_FAILED",
             "content": {
               "application/json": {
                 "schema": {
@@ -696,7 +736,17 @@
             }
           },
           "409": {
-            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "REFUND_FAILED",
             "content": {
               "application/json": {
                 "schema": {
@@ -788,7 +838,17 @@
             }
           },
           "409": {
-            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "REFUND_FAILED",
             "content": {
               "application/json": {
                 "schema": {
@@ -880,7 +940,17 @@
             }
           },
           "409": {
-            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "REFUND_FAILED",
             "content": {
               "application/json": {
                 "schema": {
@@ -963,7 +1033,17 @@
             }
           },
           "409": {
-            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "REFUND_FAILED",
             "content": {
               "application/json": {
                 "schema": {
@@ -1056,7 +1136,17 @@
             }
           },
           "409": {
-            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "REFUND_FAILED",
             "content": {
               "application/json": {
                 "schema": {
@@ -1137,7 +1227,17 @@
             }
           },
           "409": {
-            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "REFUND_FAILED",
             "content": {
               "application/json": {
                 "schema": {
@@ -1229,7 +1329,119 @@
             }
           },
           "409": {
-            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "REFUND_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bookings/{reference}/refund-preview": {
+      "get": {
+        "summary": "Preview the refund before cancelling a booking",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Refund amount for the authenticated attendee's booking",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION or INVALID_JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "REFUND_FAILED",
             "content": {
               "application/json": {
                 "schema": {
@@ -1341,7 +1553,17 @@
             }
           },
           "409": {
-            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "REFUND_FAILED",
             "content": {
               "application/json": {
                 "schema": {
@@ -1365,7 +1587,7 @@
     },
     "/api/bookings/{reference}/cancel": {
       "post": {
-        "summary": "Cancel an unpaid booking",
+        "summary": "Cancel a pending or paid booking and release its seats",
         "parameters": [
           {
             "name": "reference",
@@ -1433,7 +1655,315 @@
             }
           },
           "409": {
-            "description": "EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION",
+            "description": "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "REFUND_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/waitlist": {
+      "post": {
+        "summary": "Join a sold-out ticket tier waitlist",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaitlistInput"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Attendee added to the end of the waitlist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION or INVALID_JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "REFUND_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/waitlist/offers": {
+      "get": {
+        "summary": "List active waitlist offers for the authenticated attendee",
+        "parameters": [],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active offers with their expiry times",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistOfferListResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION or INVALID_JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "REFUND_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/waitlist/offers/{offerId}/accept": {
+      "post": {
+        "summary": "Accept an active waitlist offer",
+        "parameters": [
+          {
+            "name": "offerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Pending booking created from the held seats",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Booking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION or INVALID_JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "REFUND_FAILED",
             "content": {
               "application/json": {
                 "schema": {
@@ -1600,6 +2130,28 @@
             "type": "string",
             "example": "Landmark Centre"
           },
+          "description": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "coverImageUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri",
+                "maxLength": 2048
+              },
+              {
+                "type": "string",
+                "maxLength": 0
+              }
+            ],
+            "description": "Optional HTTPS cover-image URL; an empty string clears an existing image"
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time",
@@ -1670,6 +2222,121 @@
           "paymentToken"
         ]
       },
+      "WaitlistInput": {
+        "type": "object",
+        "properties": {
+          "tierId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          }
+        },
+        "required": [
+          "tierId",
+          "quantity"
+        ]
+      },
+      "WaitlistEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tierId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "const": "queued"
+          }
+        },
+        "required": [
+          "id",
+          "tierId",
+          "quantity",
+          "status"
+        ]
+      },
+      "WaitlistOffer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "tierId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "const": "active"
+          }
+        },
+        "required": [
+          "id",
+          "eventId",
+          "tierId",
+          "quantity",
+          "expiresAt",
+          "status"
+        ]
+      },
+      "WaitlistOfferListResult": {
+        "type": "object",
+        "properties": {
+          "offers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WaitlistOffer"
+            }
+          }
+        },
+        "required": [
+          "offers"
+        ]
+      },
+      "RefundPreview": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "paid"
+            ]
+          },
+          "amountCents": {
+            "type": "integer"
+          },
+          "refundAmountCents": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reference",
+          "status",
+          "amountCents",
+          "refundAmountCents"
+        ]
+      },
       "Tier": {
         "type": "object",
         "properties": {
@@ -1716,6 +2383,16 @@
           "venue": {
             "type": "string"
           },
+          "description": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "coverImageUrl": {
+            "type": "string",
+            "description": "An empty string when the organizer has not provided an image"
+          },
           "startsAt": {
             "type": "string",
             "format": "date-time"
@@ -1739,6 +2416,9 @@
           "title",
           "city",
           "venue",
+          "description",
+          "category",
+          "coverImageUrl",
           "startsAt",
           "status",
           "tiers"
@@ -1758,6 +2438,16 @@
           },
           "venue": {
             "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "coverImageUrl": {
+            "type": "string",
+            "format": "uri"
           },
           "startsAt": {
             "type": "string"
@@ -1825,8 +2515,13 @@
             "enum": [
               "pending",
               "paid",
-              "cancelled"
+              "cancelled",
+              "refunded",
+              "checked_in"
             ]
+          },
+          "refundAmountCents": {
+            "type": "integer"
           }
         },
         "required": [
@@ -1837,7 +2532,8 @@
           "userId",
           "quantity",
           "amountCents",
-          "status"
+          "status",
+          "refundAmountCents"
         ]
       },
       "BookingListResult": {

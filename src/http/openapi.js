@@ -14,7 +14,10 @@ const errorResponses = {
   "401": errorResponse("UNAUTHENTICATED"),
   "403": errorResponse("FORBIDDEN"),
   "404": errorResponse("NOT_FOUND"),
-  "409": errorResponse("EMAIL_TAKEN, SOLD_OUT, INVALID_STATE or INVALID_TRANSITION"),
+  "409": errorResponse(
+    "EMAIL_TAKEN, SOLD_OUT, NOT_SOLD_OUT, ALREADY_ON_WAITLIST, OFFER_EXPIRED, BOOKING_EXPIRED, EVENT_STARTED, INVALID_STATE or INVALID_TRANSITION",
+  ),
+  "502": errorResponse("REFUND_FAILED"),
   default: errorResponse("INTERNAL_ERROR"),
 };
 
@@ -58,13 +61,19 @@ const bookingReference = {
   required: true,
   schema: { type: "string" },
 };
+const offerId = {
+  name: "offerId",
+  in: "path",
+  required: true,
+  schema: { type: "string" },
+};
 
 export const openApiDocument = {
   openapi: "3.1.0",
   info: {
-    title: "Event Ticketing Platform API",
+    title: "EVENTLINE API",
     version: "1.0.0",
-    description: "SQLite-backed ticketing API with Bearer authentication and simulated payments.",
+    description: "Group 150's SQLite-backed EVENTLINE ticketing API with Bearer authentication and simulated payments.",
   },
   servers: [{ url: "http://localhost:3000" }],
   paths: {
@@ -350,6 +359,22 @@ export const openApiDocument = {
         },
       }),
     },
+    "/api/bookings/{reference}/refund-preview": {
+      get: operation("Preview the refund before cancelling a booking", {
+        parameters: [bookingReference],
+        security: bearerSecurity,
+        responses: {
+          "200": {
+            description: "Refund amount for the authenticated attendee's booking",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/RefundPreview" },
+              },
+            },
+          },
+        },
+      }),
+    },
     "/api/bookings/{reference}/pay": {
       post: operation("Pay for a booking with a mock payment token", {
         parameters: [bookingReference],
@@ -369,12 +394,59 @@ export const openApiDocument = {
       }),
     },
     "/api/bookings/{reference}/cancel": {
-      post: operation("Cancel an unpaid booking", {
+      post: operation("Cancel a pending or paid booking and release its seats", {
         parameters: [bookingReference],
         security: bearerSecurity,
         responses: {
           "200": {
             description: "Booking cancelled",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/Booking" },
+              },
+            },
+          },
+        },
+      }),
+    },
+    "/api/waitlist": {
+      post: operation("Join a sold-out ticket tier waitlist", {
+        security: bearerSecurity,
+        body: "WaitlistInput",
+        responses: {
+          "201": {
+            description: "Attendee added to the end of the waitlist",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/WaitlistEntry" },
+              },
+            },
+          },
+        },
+      }),
+    },
+    "/api/waitlist/offers": {
+      get: operation("List active waitlist offers for the authenticated attendee", {
+        security: bearerSecurity,
+        responses: {
+          "200": {
+            description: "Active offers with their expiry times",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/WaitlistOfferListResult" },
+              },
+            },
+          },
+        },
+      }),
+    },
+    "/api/waitlist/offers/{offerId}/accept": {
+      post: operation("Accept an active waitlist offer", {
+        parameters: [offerId],
+        security: bearerSecurity,
+        responses: {
+          "201": {
+            description: "Pending booking created from the held seats",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/Booking" },
@@ -455,6 +527,15 @@ export const openApiDocument = {
           title: { type: "string", example: "Lagos Tech Meetup" },
           city: { type: "string", example: "Lagos" },
           venue: { type: "string", example: "Landmark Centre" },
+          description: { type: "string", maxLength: 5000 },
+          category: { type: "string", maxLength: 80 },
+          coverImageUrl: {
+            anyOf: [
+              { type: "string", format: "uri", maxLength: 2048 },
+              { type: "string", maxLength: 0 },
+            ],
+            description: "Optional HTTPS cover-image URL; an empty string clears an existing image",
+          },
           startsAt: { type: "string", format: "date-time", example: "2026-12-05T17:00:00Z" },
         },
         required: ["title", "city", "venue", "startsAt"],
@@ -483,6 +564,56 @@ export const openApiDocument = {
         },
         required: ["paymentToken"],
       },
+      WaitlistInput: {
+        type: "object",
+        properties: {
+          tierId: { type: "string" },
+          quantity: { type: "integer", minimum: 1, maximum: 10 },
+        },
+        required: ["tierId", "quantity"],
+      },
+      WaitlistEntry: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          tierId: { type: "string" },
+          quantity: { type: "integer" },
+          status: { type: "string", const: "queued" },
+        },
+        required: ["id", "tierId", "quantity", "status"],
+      },
+      WaitlistOffer: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          eventId: { type: "string" },
+          tierId: { type: "string" },
+          quantity: { type: "integer" },
+          expiresAt: { type: "string", format: "date-time" },
+          status: { type: "string", const: "active" },
+        },
+        required: ["id", "eventId", "tierId", "quantity", "expiresAt", "status"],
+      },
+      WaitlistOfferListResult: {
+        type: "object",
+        properties: {
+          offers: {
+            type: "array",
+            items: { $ref: "#/components/schemas/WaitlistOffer" },
+          },
+        },
+        required: ["offers"],
+      },
+      RefundPreview: {
+        type: "object",
+        properties: {
+          reference: { type: "string" },
+          status: { type: "string", enum: ["pending", "paid"] },
+          amountCents: { type: "integer" },
+          refundAmountCents: { type: "integer" },
+        },
+        required: ["reference", "status", "amountCents", "refundAmountCents"],
+      },
       Tier: {
         type: "object",
         properties: {
@@ -502,11 +633,28 @@ export const openApiDocument = {
           title: { type: "string" },
           city: { type: "string" },
           venue: { type: "string" },
+          description: { type: "string" },
+          category: { type: "string" },
+          coverImageUrl: {
+            type: "string",
+            description: "An empty string when the organizer has not provided an image",
+          },
           startsAt: { type: "string", format: "date-time" },
           status: { type: "string", enum: ["draft", "published"] },
           tiers: { type: "array", items: { $ref: "#/components/schemas/Tier" } },
         },
-        required: ["id", "title", "city", "venue", "startsAt", "status", "tiers"],
+        required: [
+          "id",
+          "title",
+          "city",
+          "venue",
+          "description",
+          "category",
+          "coverImageUrl",
+          "startsAt",
+          "status",
+          "tiers",
+        ],
       },
       EventSummary: {
         type: "object",
@@ -515,6 +663,9 @@ export const openApiDocument = {
           title: { type: "string" },
           city: { type: "string" },
           venue: { type: "string" },
+          description: { type: "string" },
+          category: { type: "string" },
+          coverImageUrl: { type: "string", format: "uri" },
           startsAt: { type: "string" },
           status: { type: "string" },
           tiers: { type: "array", items: { $ref: "#/components/schemas/Tier" } },
@@ -541,7 +692,11 @@ export const openApiDocument = {
           userId: { type: "string" },
           quantity: { type: "integer" },
           amountCents: { type: "integer" },
-          status: { type: "string", enum: ["pending", "paid", "cancelled"] },
+          status: {
+            type: "string",
+            enum: ["pending", "paid", "cancelled", "refunded", "checked_in"],
+          },
+          refundAmountCents: { type: "integer" },
         },
         required: [
           "id",
@@ -552,6 +707,7 @@ export const openApiDocument = {
           "quantity",
           "amountCents",
           "status",
+          "refundAmountCents",
         ],
       },
       BookingListResult: {

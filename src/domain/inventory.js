@@ -15,6 +15,41 @@ function requireNonEmptyString(value, fieldName) {
   }
 }
 
+function optionalString(value, fieldName, maximumLength) {
+  if (typeof value !== "string") {
+    throw new DomainError(`${fieldName} must be a string`, "VALIDATION");
+  }
+  const normalized = value.trim();
+  if (normalized.length > maximumLength) {
+    throw new DomainError(
+      `${fieldName} must be at most ${maximumLength} characters`,
+      "VALIDATION",
+    );
+  }
+  return normalized;
+}
+
+function coverImageUrl(value) {
+  const normalized = optionalString(value, "coverImageUrl", 2048);
+  if (!normalized) return "";
+
+  let url;
+  try {
+    url = new URL(normalized);
+  } catch {
+    throw new DomainError("coverImageUrl must be a valid HTTPS URL", "VALIDATION");
+  }
+  if (
+    url.protocol !== "https:" ||
+    !url.hostname ||
+    url.username ||
+    url.password
+  ) {
+    throw new DomainError("coverImageUrl must be a valid HTTPS URL", "VALIDATION");
+  }
+  return url.href;
+}
+
 function requirePositiveInteger(value, fieldName) {
   if (!Number.isSafeInteger(value) || value <= 0) {
     throw new DomainError(`${fieldName} must be a positive integer`, "VALIDATION");
@@ -60,7 +95,7 @@ export function createStore() {
   };
 }
 
-function validateEventDetails(eventDetails) {
+function validateEventDetails(eventDetails, existingEvent) {
   requireObject(eventDetails, "eventDetails");
   requireNonEmptyString(eventDetails.title, "title");
   requireNonEmptyString(eventDetails.city, "city");
@@ -68,11 +103,23 @@ function validateEventDetails(eventDetails) {
   if (parseIsoDate(eventDetails.date) === null) {
     throw new DomainError("date must be a valid ISO date", "VALIDATION");
   }
+
+  return {
+    description: eventDetails.description === undefined
+      ? existingEvent?.description ?? ""
+      : optionalString(eventDetails.description, "description", 5000),
+    category: eventDetails.category === undefined
+      ? existingEvent?.category ?? ""
+      : optionalString(eventDetails.category, "category", 80),
+    coverImageUrl: eventDetails.coverImageUrl === undefined
+      ? existingEvent?.coverImageUrl ?? ""
+      : coverImageUrl(eventDetails.coverImageUrl),
+  };
 }
 
 export function createEvent(store, eventDetails) {
   requireObject(store, "store");
-  validateEventDetails(eventDetails);
+  const metadata = validateEventDetails(eventDetails);
 
   const event = {
     id: newId(),
@@ -81,6 +128,7 @@ export function createEvent(store, eventDetails) {
     city: eventDetails.city,
     venue: eventDetails.venue,
     date: eventDetails.date,
+    ...metadata,
     tiers: new Map(),
   };
 
@@ -91,12 +139,13 @@ export function createEvent(store, eventDetails) {
 export function updateEvent(store, eventId, eventDetails) {
   requireObject(store, "store");
   const event = findEvent(store, eventId);
-  validateEventDetails(eventDetails);
+  const metadata = validateEventDetails(eventDetails, event);
 
   event.title = eventDetails.title;
   event.city = eventDetails.city;
   event.venue = eventDetails.venue;
   event.date = eventDetails.date;
+  Object.assign(event, metadata);
   return event;
 }
 
@@ -265,6 +314,9 @@ export function listEventSummaries(store, options = {}) {
       venue: event.venue,
       date: event.date,
       status: event.status,
+      ...(event.description ? { description: event.description } : {}),
+      ...(event.category ? { category: event.category } : {}),
+      ...(event.coverImageUrl ? { coverImageUrl: event.coverImageUrl } : {}),
       tiers: Array.from(event.tiers.values(), (tier) => ({
         id: tier.id,
         name: tier.name,

@@ -3,33 +3,34 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Sign in or create an Eventline account.">
-    <title>Sign in | Eventline</title>
+    <meta name="description" content="Sign in or create an EVENTLINE account.">
+    <title>Sign in | EVENTLINE</title>
+    <script src="/js/theme.js"></script>
     <link rel="stylesheet" href="/css/styles.css">
     <script type="module" src="/js/pages/login.js"></script>
     <script type="module" src="/js/navigation.js"></script>
   </head>
   <body>
     <header class="site-header">
-      <a class="brand" href="/">Eventline</a>
+      <a class="brand" href="/">EVENTLINE</a>
       <nav aria-label="Main navigation">
         <a href="/">Browse events</a>
         <a href="/login.html">Sign in / Sign up</a>
       </nav>
     </header>
     <main class="page-shell narrow-shell" id="login-page">
-      <section class="hero">
-        <p class="eyebrow">Your Eventline account</p>
-        <h1>Sign in or join Eventline</h1>
+      <section class="hero" data-reveal>
+        <p class="eyebrow">Your EVENTLINE account</p>
+        <h1>Sign in or join EVENTLINE</h1>
         <p>Attendees can book and view tickets. Organizers can manage their own events.</p>
       </section>
 
-      <div class="auth-switcher" aria-label="Account options">
+      <div class="auth-switcher" aria-label="Account options" data-reveal>
         <button class="button button-secondary" id="show-login" type="button" aria-pressed="true">Sign in</button>
         <button class="button button-secondary" id="show-signup" type="button" aria-pressed="false">Create account</button>
       </div>
 
-      <section class="panel" id="login-panel" aria-labelledby="login-heading">
+      <section class="panel" id="login-panel" aria-labelledby="login-heading" data-reveal>
         <h2 id="login-heading">Sign in</h2>
         <form id="login-form" class="stack-form">
           <div class="field">
@@ -45,7 +46,7 @@
         <p class="status-message" id="login-status" role="status" aria-live="polite"></p>
       </section>
 
-      <section class="panel" id="signup-panel" aria-labelledby="signup-heading" hidden>
+      <section class="panel" id="signup-panel" aria-labelledby="signup-heading" data-reveal hidden>
         <h2 id="signup-heading">Create an account</h2>
         <form id="signup-form" class="stack-form">
           <div class="field">

@@ -386,6 +386,86 @@ test("event and tier endpoints validate input, ownership, publishing and discove
   });
 });
 
+test("event preview metadata is validated and returned by public and organizer APIs", async () => {
+  const server = createApp({
+    router: createApiRouter({
+      repository: createMemoryRepository(),
+      tokenSecret: TEST_SECRET,
+    }),
+  });
+
+  await withServer(server, async (baseUrl) => {
+    await registerIdentity(baseUrl, "event-metadata-organizer", "organizer");
+    const invalid = await send(`${baseUrl}/api/events`, {
+      method: "POST",
+      userId: "event-metadata-organizer",
+      body: {
+        title: "Invalid Image",
+        city: "Lagos",
+        venue: "Hall",
+        startsAt: "2026-12-05T17:00:00Z",
+        coverImageUrl: "http://images.example.com/event.jpg",
+      },
+    });
+    assertError(invalid, 400, "VALIDATION");
+
+    const created = await send(`${baseUrl}/api/events`, {
+      method: "POST",
+      userId: "event-metadata-organizer",
+      body: {
+        title: "Lagos Design Forum",
+        city: "Lagos",
+        venue: "Civic Centre",
+        startsAt: "2026-12-05T17:00:00Z",
+        description: "A full day of talks and workshops for local designers.",
+        category: "Design",
+        coverImageUrl: "https://images.example.com/design-forum.jpg",
+      },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.description, "A full day of talks and workshops for local designers.");
+    assert.equal(created.body.category, "Design");
+    assert.equal(created.body.coverImageUrl, "https://images.example.com/design-forum.jpg");
+
+    const eventId = created.body.id;
+    await send(`${baseUrl}/api/events/${eventId}/tiers`, {
+      method: "POST",
+      userId: "event-metadata-organizer",
+      body: { name: "General", priceCents: 500000, capacity: 5 },
+    });
+    await send(`${baseUrl}/api/events/${eventId}/publish`, {
+      method: "POST",
+      userId: "event-metadata-organizer",
+    });
+
+    const listing = await send(`${baseUrl}/api/events`);
+    const listedEvent = listing.body.events.find((event) => event.id === eventId);
+    assert.equal(listedEvent.description, created.body.description);
+    assert.equal(listedEvent.category, "Design");
+    assert.equal(listedEvent.coverImageUrl, created.body.coverImageUrl);
+    assert.equal(listedEvent.tiers[0].seatsLeft, 5);
+
+    const updated = await send(`${baseUrl}/api/events/${eventId}`, {
+      method: "PUT",
+      userId: "event-metadata-organizer",
+      body: {
+        title: "Lagos Design Forum",
+        city: "Lagos",
+        venue: "Civic Centre",
+        startsAt: "2026-12-05T17:00:00Z",
+        description: "Updated programme details.",
+        category: "Creative",
+        coverImageUrl: "",
+      },
+    });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.description, "Updated programme details.");
+    assert.equal(updated.body.category, "Creative");
+    assert.equal(updated.body.coverImageUrl, "");
+    assert.equal((await send(`${baseUrl}/api/events/${eventId}`)).body.coverImageUrl, "");
+  });
+});
+
 test("booking endpoints enforce capacity, quantity, ownership and cancellation rules", async () => {
   const server = createApp({
     router: createApiRouter({ tokenSecret: TEST_SECRET }),
@@ -593,7 +673,7 @@ test("mock payment decline is retryable and successful payment is charged once",
         title: "Concert",
         city: "Lagos",
         venue: "Hall",
-        startsAt: "2026-12-05",
+        startsAt: "2020-12-05",
       },
     });
     const tier = await send(`${baseUrl}/api/events/${event.body.id}/tiers`, {
@@ -676,7 +756,7 @@ test("mock payment decline is retryable and successful payment is charged once",
         userId: "attendee",
       }),
       409,
-      "INVALID_STATE",
+      "EVENT_STARTED",
     );
   });
 });
@@ -1170,6 +1250,11 @@ test("health, OpenAPI and API documentation endpoints are available", async () =
     const openapi = await send(`${baseUrl}/openapi.json`);
     assert.equal(openapi.status, 200);
     assert.equal(openapi.body.openapi, "3.1.0");
+    assert.equal(openapi.body.info.title, "EVENTLINE API");
+    assert.ok(openapi.body.components.schemas.EventInput.properties.description);
+    assert.ok(openapi.body.components.schemas.EventInput.properties.category);
+    assert.ok(openapi.body.components.schemas.EventInput.properties.coverImageUrl);
+    assert.ok(openapi.body.components.schemas.Event.properties.coverImageUrl);
     assert.ok(openapi.body.paths["/api/events"].post);
     assert.ok(openapi.body.paths["/api/events/{id}"].put);
     assert.ok(openapi.body.paths["/api/bookings/{reference}/pay"].post);
@@ -1213,7 +1298,7 @@ test("health, OpenAPI and API documentation endpoints are available", async () =
 
     const docs = await send(`${baseUrl}/docs`);
     assert.equal(docs.status, 200);
-    assert.match(docs.body, /Event Ticketing API/);
+    assert.match(docs.body, /EVENTLINE API/);
 
     const missingRoute = await send(`${baseUrl}/api/missing`);
     assertError(missingRoute, 404, "NOT_FOUND");

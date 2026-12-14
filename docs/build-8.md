@@ -1,15 +1,49 @@
 # Build 8: Refunds, waitlist, expiry, real test suite
 
-*Week 11 of the course. Starts from the finished state of Build 7.*
+_Week 11 of the course. Starts from the finished state of Build 7._
 
 **You deliver:** a refund policy based on time to the event, cancelling and refunding paid bookings, a waitlist with timed offers, unpaid bookings that expire and release their seats, and a test suite that proves each rule. You finish with a debugging exercise.
 
 **You practise:** unit and integration tests, boundary cases, a controllable clock, scheduled jobs, debugging method.
 
+This project is presented as **EVENTLINE**, built by **Group 150**. Organizers
+can add an optional event description, category, and HTTPS cover-image URL;
+event discovery and detail previews display these fields only when supplied,
+alongside the API's actual ticket prices and remaining capacity.
+
 **Done when**
+
 - Tests cover every refund boundary, cancelling twice, waitlist order, an offer expiring and passing to the next person, and an unpaid hold expiring.
 - The website shows the refund amount before you confirm a cancel, offers "Join waitlist" on sold-out tiers, and shows offers with a countdown.
 - Your debugging exercise write-up is complete.
+
+## Approved implementation policies
+
+The project owner approved these values because the assignment does not set
+durations or refund bands:
+
+- Unpaid booking hold: 15 minutes.
+- Waitlist offer duration: 10 minutes.
+- Server maintenance interval: 1 minute.
+- Refund: 100% at 7 days or more before the event; 50% at 2 days or more but
+  under 7 days; 0% under 2 days. Half refunds use `Math.floor` for whole minor
+  currency units.
+
+## Implementation notes
+
+The backend exposes authenticated attendee routes to preview a booking refund,
+join a sold-out tier's waitlist, list active offers and accept an offer.
+Cancellation and expiry update booking state and release inventory through
+repository operations; SQLite state changes use transactions and conditional
+updates. An active offer reserves its seats. If an unpaid booking's payment
+claim is left behind until its hold expires, maintenance clears the stale
+claim and expires the booking rather than leaving its seats reserved forever.
+
+The website's event and My Tickets pages use the real API for waitlist entry,
+refund preview and confirmation, active offer countdowns and acceptance.
+Payments remain simulated by the project's mock gateway.
+
+The project includes `docs/debugging-exercise.md`, a project-based debugging exercise created because no separate instructor-provided debugging handout was supplied. It documents a genuine issue discovered during development: a stale payment claim could prevent an expired unpaid booking from being reclaimed, leaving seats reserved. The correction clears eligible stale payment claims before expiring the booking. Regression tests verify that active payment attempts remain protected and eligible stale claims can be reclaimed.
 
 ## User stories in this build
 

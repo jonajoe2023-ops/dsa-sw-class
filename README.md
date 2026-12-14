@@ -1,4 +1,6 @@
-# Event Ticketing and Booking: Course Capstone
+# EVENTLINE — Event Ticketing and Booking: Course Capstone
+
+**Group 150**
 
 **Organizers publish events. Attendees buy tickets. Staff check people in with QR codes.**
 
@@ -214,7 +216,36 @@ the token can remain valid until its one-hour expiry. An expired token is
 cleared when the API returns `UNAUTHENTICATED`, and the user is sent back to
 sign in.
 
-The frontend now uses the real API and mock payment tokens. Build 8 has not
-implemented server-side expiry yet, so checkout does not promise a seat-hold
-countdown or automatic expiry. The older Build 6 mock-only behavior remains
-covered separately by its tests.
+The frontend uses the real API and mock payment tokens. Build 8 adds backend
+booking expiry, refunds and waitlist offers; the Build 6 mock-only checkout
+remains covered separately by its tests.
+
+EVENTLINE is the Group 150 project identity. Organizers can add optional
+descriptions, categories, and HTTPS cover-image URLs to events; browse cards
+and event previews use the saved API/database values and actual ticket prices
+and availability. Missing event metadata is shown as unavailable rather than
+being guessed from an event title.
+
+## Build 8: refunds, expiry and waitlists
+
+Build 8 uses these approved policies:
+
+- Pending bookings expire after a 15-minute hold. A maintenance job runs once
+  per minute and releases expired seats.
+- A waitlist offer holds seats for 10 minutes. Expired offers pass to the next
+  eligible attendee in FIFO order.
+- Paid bookings receive a 100% refund at least 7 days before the event, 50%
+  from 2 days up to (but not including) 7 days, and 0% under 2 days. Half
+  refunds are rounded down to a whole minor currency unit.
+
+Attendees can preview a refund before cancelling, join a waitlist for a sold
+out tier, see their active offers and accept an offer through the authenticated
+API. The My Tickets and event pages provide the corresponding controls. Offers
+reserve capacity until accepted or expired. Booking and offer maintenance can
+be exercised directly with the controllable clock in tests.
+
+See [docs/build-8.md](docs/build-8.md) for the Build 8 requirements and
+implementation notes, and [docs/api-examples.md](docs/api-examples.md) for
+requests to the new endpoints. The instructor's debugging-exercise handout is
+not included in this repository; its required write-up remains outstanding
+until the handout is provided.

@@ -4,6 +4,7 @@ import { mkdtemp, rm, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { once } from "node:events";
+import { DatabaseSync } from "node:sqlite";
 import { openDatabase } from "../src/db/connection.js";
 import { createBookingService } from "../src/services/bookingService.js";
 import { createEventService } from "../src/services/eventService.js";
@@ -104,6 +105,9 @@ test("SQLite data and booking inventory survive closing and reopening the databa
         city: "Lagos",
         venue: "Hall",
         startsAt: "2026-12-05T17:00:00Z",
+        description: "A persistent event description.",
+        category: "Technology",
+        coverImageUrl: "https://images.example.com/meetup.jpg",
       },
       "organizer",
     );
@@ -147,12 +151,69 @@ test("SQLite data and booking inventory survive closing and reopening the databa
       assert.equal(restoredEvent.city, "Abuja");
       assert.equal(restoredEvent.venue, "Updated Hall");
       assert.equal(restoredEvent.date, "2027-01-15T17:00:00Z");
+      assert.equal(restoredEvent.description, "A persistent event description.");
+      assert.equal(restoredEvent.category, "Technology");
+      assert.equal(restoredEvent.coverImageUrl, "https://images.example.com/meetup.jpg");
       assert.equal(restoredTier.sold, 2);
       assert.equal(restoredTier.seatsLeft, 2);
       assert.equal(restoredBooking.status, "pending");
       assert.equal(restoredBooking.totalPriceKobo, 1000000);
     } finally {
       await repository.close();
+    }
+  });
+});
+
+test("SQLite migration adds event preview fields without losing legacy event data", async () => {
+  await withTemporaryDatabase(async (databasePath) => {
+    const legacy = new DatabaseSync(databasePath);
+    legacy.exec(`
+      CREATE TABLE users (
+        id TEXT PRIMARY KEY,
+        name TEXT,
+        email TEXT UNIQUE,
+        role TEXT,
+        password_salt TEXT,
+        password_hash TEXT
+      );
+      CREATE TABLE events (
+        id TEXT PRIMARY KEY,
+        organizer_id TEXT NOT NULL REFERENCES users(id),
+        title TEXT NOT NULL,
+        city TEXT NOT NULL,
+        venue TEXT NOT NULL,
+        starts_at TEXT NOT NULL,
+        status TEXT NOT NULL
+      );
+      INSERT INTO users (id, name, email, role)
+      VALUES ('legacy-organizer', 'Legacy Organizer', 'legacy@example.com', 'organizer');
+      INSERT INTO events (id, organizer_id, title, city, venue, starts_at, status)
+      VALUES (
+        'legacy-event',
+        'legacy-organizer',
+        'Legacy Event',
+        'Lagos',
+        'Old Hall',
+        '2026-12-05T17:00:00Z',
+        'PUBLISHED'
+      );
+    `);
+    legacy.close();
+
+    const migrated = openDatabase(databasePath);
+    try {
+      const event = migrated
+        .prepare("SELECT * FROM events WHERE id = ?")
+        .get("legacy-event");
+      assert.equal(event.title, "Legacy Event");
+      assert.equal(event.city, "Lagos");
+      assert.equal(event.venue, "Old Hall");
+      assert.equal(event.status, "PUBLISHED");
+      assert.equal(event.description, "");
+      assert.equal(event.category, "");
+      assert.equal(event.cover_image_url, "");
+    } finally {
+      migrated.close();
     }
   });
 });

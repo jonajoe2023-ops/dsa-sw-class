@@ -6,6 +6,9 @@ import { DomainError } from "../domain/errors.js";
 import { createRouter } from "./router.js";
 import { registerAuthRoutes } from "../routes/auth.js";
 import { createAuthService } from "../services/authService.js";
+import { createSeatService } from "../services/seatService.js";
+import { createWaitlistService } from "../services/waitlistService.js";
+import { systemClock } from "../lib/clock.js";
 
 function response(statusCode, body) {
   return { statusCode, body };
@@ -65,10 +68,21 @@ export function createApiRouter({
   repository = createMemoryRepository(),
   paymentGateway = createMockPaymentGateway(),
   tokenSecret,
+  clock = systemClock,
+  seatService: suppliedSeatService,
 } = {}) {
   const router = createRouter();
   const events = createEventService(repository);
-  const bookings = createBookingService(repository, paymentGateway);
+  const seats =
+    suppliedSeatService ?? createSeatService(repository, { clock });
+  const bookings = createBookingService(repository, paymentGateway, {
+    clock,
+    onSeatsFreed: seats.offerNext,
+  });
+  const waitlist = createWaitlistService(repository, {
+    clock,
+    seatService: seats,
+  });
   const authService = createAuthService(repository, tokenSecret);
 
   router
@@ -115,6 +129,30 @@ export function createApiRouter({
       const userId = await authenticatedUserId(authService, request);
       return response(201, await bookings.book(body, userId));
     })
+    .add("POST", "/api/waitlist", async ({ request, body }) => {
+      const user = await authenticatedUser(authService, request);
+      requireRole(user, "attendee");
+      return response(201, await waitlist.join(body, user.id));
+    })
+    .add("GET", "/api/waitlist/offers", async ({ request }) => {
+      const user = await authenticatedUser(authService, request);
+      requireRole(user, "attendee");
+      return response(200, {
+        offers: await waitlist.listOffers(user.id),
+      });
+    })
+    .add(
+      "POST",
+      "/api/waitlist/offers/:offerId/accept",
+      async ({ request, params }) => {
+        const user = await authenticatedUser(authService, request);
+        requireRole(user, "attendee");
+        return response(
+          201,
+          await waitlist.accept(params.offerId, user.id),
+        );
+      },
+    )
     .add("GET", "/api/bookings", async ({ request }) => {
       const user = await authenticatedUser(authService, request);
       requireRole(user, "attendee");
@@ -126,6 +164,17 @@ export function createApiRouter({
       const userId = await authenticatedUserId(authService, request);
       return response(200, await bookings.get(params.reference, userId));
     })
+    .add(
+      "GET",
+      "/api/bookings/:reference/refund-preview",
+      async ({ request, params }) => {
+        const userId = await authenticatedUserId(authService, request);
+        return response(
+          200,
+          await bookings.previewCancel(params.reference, userId),
+        );
+      },
+    )
     .add(
       "POST",
       "/api/bookings/:reference/pay",

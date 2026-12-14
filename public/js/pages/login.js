@@ -1,8 +1,10 @@
 import { login, signup } from "../api.js";
 import { roleDestination, safeReturnPath } from "../session.js";
+import { observeRevealElements } from "../reveal.js";
 
 export function initializeLogin(root = document.querySelector("#login-page")) {
   if (!root) return;
+  observeRevealElements(root);
   const loginPanel = root.querySelector("#login-panel");
   const signupPanel = root.querySelector("#signup-panel");
   const loginForm = root.querySelector("#login-form");

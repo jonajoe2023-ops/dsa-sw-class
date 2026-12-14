@@ -145,7 +145,7 @@ test("server serves public files and blocks traversal outside public", async () 
   await withServer(server, async (baseUrl) => {
     const page = await makeRequest(`${baseUrl}/`);
     assert.equal(page.statusCode, 200);
-    assert.match(page.body, /Event Ticketing Platform/);
+    assert.match(page.body, /EVENTLINE/);
 
     const traversal = await makeRequest(
       `${baseUrl}/%2e%2e%5cREADME.md`,

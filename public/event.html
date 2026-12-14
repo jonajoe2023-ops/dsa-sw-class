@@ -3,24 +3,25 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="View event details and choose your tickets.">
-    <title>Event details | Ticketing Platform</title>
+    <meta name="description" content="Preview event details and book tickets with EVENTLINE.">
+    <title>Event details | EVENTLINE</title>
+    <script src="/js/theme.js"></script>
     <link rel="stylesheet" href="/css/styles.css">
     <script type="module" src="/js/pages/event.js"></script>
   </head>
   <body>
     <header class="site-header">
-      <a class="brand" href="/">Eventline</a>
+      <a class="brand" href="/">EVENTLINE</a>
       <nav aria-label="Main navigation">
         <a href="/">Browse events</a>
         <a href="/login.html">Sign in / Sign up</a>
       </nav>
     </header>
     <main class="page-shell" id="event-page">
-      <p><a class="text-link" href="/">← Back to events</a></p>
-      <p class="status-message" id="event-status" role="status" aria-live="polite">Loading event…</p>
+      <p data-reveal><a class="text-link" href="/">← Back to events</a></p>
+      <p class="status-message" id="event-status" role="status" aria-live="polite" data-reveal>Loading event…</p>
       <div id="event-content"></div>
-      <section class="panel checkout-panel" id="checkout-panel" aria-live="polite" hidden></section>
+      <section class="panel checkout-panel" id="checkout-panel" aria-live="polite" data-reveal hidden></section>
     </main>
     <footer class="site-footer">
       <p>Payments are simulated. No real card details are collected.</p>

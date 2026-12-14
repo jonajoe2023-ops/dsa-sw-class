@@ -225,7 +225,13 @@ test("Build 6 pages and browser modules are served as static files", async () =>
     const home = await fetch(`${baseUrl}/`);
     assert.equal(home.status, 200);
     assert.match(home.headers.get("content-type"), /text\/html/);
-    assert.match(await home.text(), /Find an event/);
+    const homeHtml = await home.text();
+    assert.match(homeHtml, /home-hero/);
+    assert.match(homeHtml, /alt="A crowd enjoying a live music performance/);
+    assert.match(homeHtml, /data-src="https:\/\/images\.unsplash\.com\//);
+    assert.match(homeHtml, /href="#events">Explore events/);
+    assert.match(homeHtml, /id="events"/);
+    assert.match(homeHtml, /id="search-form"/);
 
     const eventPage = await fetch(`${baseUrl}/event.html`);
     assert.equal(eventPage.status, 200);
@@ -238,11 +244,20 @@ test("Build 6 pages and browser modules are served as static files", async () =>
       const pageSource = await module.text();
       assert.doesNotMatch(pageSource, /\bfetch\s*\(/);
       assert.doesNotMatch(pageSource, /innerHTML/);
+      if (pageModule === "home.js") {
+        assert.match(pageSource, /event-card-media/);
+        assert.match(pageSource, /has-image-fallback/);
+        assert.match(pageSource, /event\.coverImageUrl/);
+        assert.match(pageSource, /alt: `\$\{event\.title\} event cover image`/);
+        assert.doesNotMatch(pageSource, /photoForEvent|EVENT_PHOTOS/);
+        assert.match(pageSource, /heroImage\.src = heroImage\.dataset\.src/);
+      }
     }
 
     const styles = await fetch(`${baseUrl}/css/styles.css`);
     assert.equal(styles.status, 200);
     assert.match(styles.headers.get("content-type"), /text\/css/);
+    assert.match(await styles.text(), /\.home-event-grid/);
   } finally {
     server.close();
     await once(server, "close");
