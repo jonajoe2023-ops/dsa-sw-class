@@ -92,6 +92,13 @@ export function createApiRouter({
       requireRole(user, "organizer");
       return response(200, await events.unpublish(params.id, user.id));
     })
+    .add("GET", "/api/organizer/events", async ({ request }) => {
+      const user = await authenticatedUser(authService, request);
+      requireRole(user, "organizer");
+      return response(200, {
+        events: await events.listForOrganizer(user.id),
+      });
+    })
     .add("GET", "/api/events", async ({ url }) => {
       const { criteria, sortBy } = searchCriteria(url);
       return response(200, { events: await events.search(criteria, sortBy) });
@@ -102,6 +109,13 @@ export function createApiRouter({
     .add("POST", "/api/bookings", async ({ request, body }) => {
       const userId = await authenticatedUserId(authService, request);
       return response(201, await bookings.book(body, userId));
+    })
+    .add("GET", "/api/bookings", async ({ request }) => {
+      const user = await authenticatedUser(authService, request);
+      requireRole(user, "attendee");
+      return response(200, {
+        bookings: await bookings.listForUser(user.id),
+      });
     })
     .add("GET", "/api/bookings/:reference", async ({ request, params }) => {
       const userId = await authenticatedUserId(authService, request);

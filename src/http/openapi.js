@@ -275,6 +275,21 @@ export const openApiDocument = {
         },
       }),
     },
+    "/api/organizer/events": {
+      get: operation("List events owned by the authenticated organizer, including drafts", {
+        security: bearerSecurity,
+        responses: {
+          "200": {
+            description: "Events owned by the organizer",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/OrganizerEventListResult" },
+              },
+            },
+          },
+        },
+      }),
+    },
     "/api/bookings": {
       post: operation("Book tickets from a tier", {
         security: bearerSecurity,
@@ -285,6 +300,19 @@ export const openApiDocument = {
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/Booking" },
+              },
+            },
+          },
+        },
+      }),
+      get: operation("List bookings owned by the authenticated attendee", {
+        security: bearerSecurity,
+        responses: {
+          "200": {
+            description: "Bookings owned by the attendee",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/BookingListResult" },
               },
             },
           },
@@ -478,6 +506,16 @@ export const openApiDocument = {
         },
         required: ["id", "title", "city", "venue", "startsAt", "status", "tiers"],
       },
+      OrganizerEventListResult: {
+        type: "object",
+        properties: {
+          events: {
+            type: "array",
+            items: { $ref: "#/components/schemas/Event" },
+          },
+        },
+        required: ["events"],
+      },
       Booking: {
         type: "object",
         properties: {
@@ -500,6 +538,16 @@ export const openApiDocument = {
           "amountCents",
           "status",
         ],
+      },
+      BookingListResult: {
+        type: "object",
+        properties: {
+          bookings: {
+            type: "array",
+            items: { $ref: "#/components/schemas/Booking" },
+          },
+        },
+        required: ["bookings"],
       },
     },
   },

@@ -795,6 +795,237 @@ test("event and booking routes require verified Bearer identity, not x-user-id",
   });
 });
 
+test("attendees can list only their own bookings", async () => {
+  const server = createApp({
+    router: createApiRouter({ tokenSecret: TEST_SECRET }),
+  });
+
+  await withServer(server, async (baseUrl) => {
+    await registerIdentity(baseUrl, "list-bookings-organizer", "organizer");
+    const attendee = await registerIdentity(
+      baseUrl,
+      "list-bookings-attendee",
+      "attendee",
+    );
+    const otherAttendee = await registerIdentity(
+      baseUrl,
+      "list-bookings-other-attendee",
+      "attendee",
+    );
+    await registerIdentity(baseUrl, "list-bookings-empty-attendee", "attendee");
+
+    const event = await send(`${baseUrl}/api/events`, {
+      method: "POST",
+      userId: "list-bookings-organizer",
+      body: {
+        title: "Booking List Event",
+        city: "Lagos",
+        venue: "Hall",
+        startsAt: "2026-12-05",
+      },
+    });
+    const tier = await send(`${baseUrl}/api/events/${event.body.id}/tiers`, {
+      method: "POST",
+      userId: "list-bookings-organizer",
+      body: { name: "General", priceCents: 500000, capacity: 5 },
+    });
+    await send(`${baseUrl}/api/events/${event.body.id}/publish`, {
+      method: "POST",
+      userId: "list-bookings-organizer",
+    });
+
+    const ownBooking = await send(`${baseUrl}/api/bookings`, {
+      method: "POST",
+      userId: "list-bookings-attendee",
+      body: { tierId: tier.body.id, quantity: 1 },
+    });
+    const anotherBooking = await send(`${baseUrl}/api/bookings`, {
+      method: "POST",
+      userId: "list-bookings-other-attendee",
+      body: { tierId: tier.body.id, quantity: 1 },
+    });
+
+    assert.equal(ownBooking.status, 201);
+    assert.equal(anotherBooking.status, 201);
+    assert.deepEqual(
+      (await send(`${baseUrl}/api/bookings`, { userId: "list-bookings-attendee" }))
+        .body,
+      { bookings: [ownBooking.body] },
+    );
+    assert.deepEqual(
+      (
+        await send(`${baseUrl}/api/bookings`, {
+          userId: "list-bookings-empty-attendee",
+        })
+      ).body,
+      { bookings: [] },
+    );
+    assert.deepEqual(
+      (
+        await send(`${baseUrl}/api/bookings`, {
+          userId: "list-bookings-attendee",
+          xUserId: otherAttendee.user.id,
+        })
+      ).body,
+      { bookings: [ownBooking.body] },
+    );
+    assert.equal(
+      (
+        await send(`${baseUrl}/api/bookings`, {
+          userId: "list-bookings-attendee",
+        })
+      ).body.bookings.some(
+        (booking) => booking.reference === anotherBooking.body.reference,
+      ),
+      false,
+    );
+
+    assertError(
+      await send(`${baseUrl}/api/bookings`, {
+        xUserId: attendee.user.id,
+      }),
+      401,
+      "UNAUTHENTICATED",
+    );
+    assertError(
+      await send(`${baseUrl}/api/bookings`, {
+        userId: "list-bookings-organizer",
+      }),
+      403,
+      "FORBIDDEN",
+    );
+  });
+});
+
+test("organizers can list only their own events, including drafts", async () => {
+  const server = createApp({
+    router: createApiRouter({ tokenSecret: TEST_SECRET }),
+  });
+
+  await withServer(server, async (baseUrl) => {
+    const firstOrganizer = await registerIdentity(
+      baseUrl,
+      "list-events-organizer",
+      "organizer",
+    );
+    const secondOrganizer = await registerIdentity(
+      baseUrl,
+      "list-events-other-organizer",
+      "organizer",
+    );
+    await registerIdentity(baseUrl, "list-events-attendee", "attendee");
+    await registerIdentity(baseUrl, "list-events-empty-organizer", "organizer");
+
+    async function createEvent(userId, title) {
+      return send(`${baseUrl}/api/events`, {
+        method: "POST",
+        userId,
+        body: {
+          title,
+          city: "Lagos",
+          venue: "Hall",
+          startsAt: "2026-12-05",
+        },
+      });
+    }
+
+    const draftEvent = await createEvent("list-events-organizer", "Owned draft");
+    const publishedEvent = await createEvent(
+      "list-events-organizer",
+      "Owned published",
+    );
+    await send(`${baseUrl}/api/events/${publishedEvent.body.id}/tiers`, {
+      method: "POST",
+      userId: "list-events-organizer",
+      body: { name: "General", priceCents: 500000, capacity: 5 },
+    });
+    const published = await send(
+      `${baseUrl}/api/events/${publishedEvent.body.id}/publish`,
+      { method: "POST", userId: "list-events-organizer" },
+    );
+    const unpublishedEvent = await createEvent(
+      "list-events-organizer",
+      "Owned unpublished",
+    );
+    await send(`${baseUrl}/api/events/${unpublishedEvent.body.id}/tiers`, {
+      method: "POST",
+      userId: "list-events-organizer",
+      body: { name: "General", priceCents: 500000, capacity: 5 },
+    });
+    await send(`${baseUrl}/api/events/${unpublishedEvent.body.id}/publish`, {
+      method: "POST",
+      userId: "list-events-organizer",
+    });
+    const unpublished = await send(
+      `${baseUrl}/api/events/${unpublishedEvent.body.id}/unpublish`,
+      { method: "POST", userId: "list-events-organizer" },
+    );
+    const otherEvent = await createEvent(
+      "list-events-other-organizer",
+      "Another organizer event",
+    );
+
+    const ownEvents = await send(`${baseUrl}/api/organizer/events`, {
+      userId: "list-events-organizer",
+    });
+    assert.equal(ownEvents.status, 200);
+    assert.deepEqual(
+      ownEvents.body.events.map((event) => event.id),
+      [draftEvent.body.id, publishedEvent.body.id, unpublishedEvent.body.id],
+    );
+    assert.deepEqual(
+      ownEvents.body.events.map((event) => event.status),
+      ["draft", "published", "draft"],
+    );
+    assert.deepEqual(
+      (
+        await send(`${baseUrl}/api/organizer/events`, {
+          userId: "list-events-empty-organizer",
+        })
+      ).body,
+      { events: [] },
+    );
+    assert.deepEqual(
+      (
+        await send(`${baseUrl}/api/organizer/events`, {
+          userId: "list-events-organizer",
+          xUserId: secondOrganizer.user.id,
+        })
+      ).body.events.map((event) => event.id),
+      [draftEvent.body.id, publishedEvent.body.id, unpublishedEvent.body.id],
+    );
+    assert.equal(
+      ownEvents.body.events.some((event) => event.id === otherEvent.body.id),
+      false,
+    );
+    assert.equal(
+      ownEvents.body.events.find((event) => event.id === publishedEvent.body.id)
+        .status,
+      published.body.status,
+    );
+    assert.equal(
+      ownEvents.body.events.find((event) => event.id === unpublishedEvent.body.id)
+        .status,
+      unpublished.body.status,
+    );
+
+    assertError(
+      await send(`${baseUrl}/api/organizer/events`, {
+        xUserId: firstOrganizer.user.id,
+      }),
+      401,
+      "UNAUTHENTICATED",
+    );
+    assertError(
+      await send(`${baseUrl}/api/organizer/events`, {
+        userId: "list-events-attendee",
+      }),
+      403,
+      "FORBIDDEN",
+    );
+  });
+});
+
 test("health, OpenAPI and API documentation endpoints are available", async () => {
   const server = createApp({
     router: createApiRouter({ tokenSecret: TEST_SECRET }),
@@ -809,6 +1040,23 @@ test("health, OpenAPI and API documentation endpoints are available", async () =
     assert.equal(openapi.body.openapi, "3.1.0");
     assert.ok(openapi.body.paths["/api/events"].post);
     assert.ok(openapi.body.paths["/api/bookings/{reference}/pay"].post);
+    assert.ok(openapi.body.paths["/api/bookings"].get);
+    assert.ok(openapi.body.paths["/api/organizer/events"].get);
+    assert.deepEqual(openapi.body.paths["/api/bookings"].get.security, [
+      { BearerAuth: [] },
+    ]);
+    assert.deepEqual(
+      openapi.body.paths["/api/bookings"].get.responses["200"].content[
+        "application/json"
+      ].schema,
+      { $ref: "#/components/schemas/BookingListResult" },
+    );
+    assert.deepEqual(
+      openapi.body.paths["/api/organizer/events"].get.responses["200"].content[
+        "application/json"
+      ].schema,
+      { $ref: "#/components/schemas/OrganizerEventListResult" },
+    );
     assert.deepEqual(openapi.body.paths["/api/events"].post.security, [
       { BearerAuth: [] },
     ]);

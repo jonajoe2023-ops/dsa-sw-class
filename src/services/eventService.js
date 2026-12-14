@@ -148,6 +148,14 @@ export function createEventService(repository) {
       }));
     },
 
+    async listForOrganizer(userId) {
+      const organizerId = requireUserId(userId);
+      const events = await repository.listEvents();
+      return events
+        .filter((event) => event.organizerId === organizerId)
+        .map((event) => eventResponse(event));
+    },
+
     async getById(eventId) {
       const event = await repository.findEventById(eventId);
       if (!event) {
