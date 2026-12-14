@@ -6,7 +6,7 @@ import {
   createMockApi,
   filterMockEvents,
   sortMockEvents,
-} from "../public/js/api.js";
+} from "../public/js/mockApi.js";
 import { mockEvents } from "../public/js/mockData.js";
 import { formatPrice, parseNairaToKobo } from "../public/js/ui.js";
 

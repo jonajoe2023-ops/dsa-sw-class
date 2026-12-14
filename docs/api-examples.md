@@ -1,9 +1,10 @@
-# API examples (Build 4)
+# API examples
 
-Build 4 keeps data in memory. Start the server in one terminal; it listens at
-`http://localhost:3000`. Data is reset when the server restarts.
+The API uses SQLite and listens at `http://localhost:3000`. Set a local
+development `TOKEN_SECRET` before starting it; do not commit real secrets.
 
 ```bash
+export TOKEN_SECRET=replace-with-a-local-development-secret
 npm start
 ```
 
@@ -15,9 +16,31 @@ document after changing routes:
 npm run export:openapi
 ```
 
-Until Build 7 adds login, the caller identifies themselves using `x-user-id`.
+Sign up or log in to receive a signed token. Use the organizer token for event
+management and the attendee token for booking operations. Copy the token from
+each response into the corresponding shell variable for the examples below.
+
+```bash
+curl -i -X POST http://localhost:3000/api/auth/signup \
+  -H 'content-type: application/json' \
+  -d '{"email":"organizer@example.com","password":"a-secure-password","role":"organizer"}'
+
+curl -i -X POST http://localhost:3000/api/auth/signup \
+  -H 'content-type: application/json' \
+  -d '{"email":"attendee@example.com","password":"another-secure-password"}'
+```
+
+Signup and login return `{ "user": { "id", "email", "role" }, "token" }`.
 Create a new event and tier, then use the returned ids and booking reference
 in the later commands.
+
+After copying each token from its response, assign it for the following
+commands:
+
+```bash
+ORGANIZER_TOKEN='paste the organizer token here'
+ATTENDEE_TOKEN='paste the attendee token here'
+```
 
 ## Errors
 
@@ -30,7 +53,7 @@ Every error uses this JSON shape:
 | Code | Status | Meaning |
 |---|---:|---|
 | `VALIDATION`, `INVALID_JSON` | 400 | Input is missing or invalid |
-| `UNAUTHENTICATED` | 401 | A required `x-user-id` header is missing |
+| `UNAUTHENTICATED` | 401 | Bearer token is missing, invalid or expired |
 | `PAYMENT_DECLINED` | 402 | Mock payment declined; booking remains pending |
 | `FORBIDDEN` | 403 | Caller does not own the event or booking |
 | `NOT_FOUND` | 404 | Event, tier, booking or route does not exist |
@@ -40,7 +63,7 @@ Every error uses this JSON shape:
 
 ```bash
 curl -i -X POST http://localhost:3000/api/events \
-  -H 'content-type: application/json' -H 'x-user-id: org-1' \
+  -H 'content-type: application/json' -H "authorization: Bearer $ORGANIZER_TOKEN" \
   -d '{"title":"Lagos Tech Meetup","city":"Lagos","venue":"Landmark Centre","startsAt":"2026-12-05T17:00:00Z"}'
 ```
 
@@ -52,7 +75,7 @@ The API responds `201` with a draft event. Save the returned id as `EVENT_ID`.
 
 ```bash
 curl -i -X POST http://localhost:3000/api/events/$EVENT_ID/tiers \
-  -H 'content-type: application/json' -H 'x-user-id: org-1' \
+  -H 'content-type: application/json' -H "authorization: Bearer $ORGANIZER_TOKEN" \
   -d '{"name":"General","priceCents":500000,"capacity":100}'
 ```
 
@@ -63,7 +86,7 @@ Save its id as `TIER_ID`.
 
 ```bash
 curl -i -X POST http://localhost:3000/api/events/$EVENT_ID/publish \
-  -H 'x-user-id: org-1'
+  -H "authorization: Bearer $ORGANIZER_TOKEN"
 ```
 
 The response is `200` with `"status":"published"`. Publishing without a tier
@@ -81,7 +104,7 @@ To unpublish and hide an event without deleting its details or tiers:
 
 ```bash
 curl -i -X POST http://localhost:3000/api/events/$EVENT_ID/unpublish \
-  -H 'x-user-id: org-1'
+  -H "authorization: Bearer $ORGANIZER_TOKEN"
 ```
 
 Publish it again before continuing. Anyone can view event details and tiers:
@@ -94,7 +117,7 @@ curl -i http://localhost:3000/api/events/$EVENT_ID
 
 ```bash
 curl -i -X POST http://localhost:3000/api/bookings \
-  -H 'content-type: application/json' -H 'x-user-id: ada' \
+  -H 'content-type: application/json' -H "authorization: Bearer $ATTENDEE_TOKEN" \
   -d "{\"tierId\":\"$TIER_ID\",\"quantity\":2}"
 ```
 
@@ -105,7 +128,31 @@ The API responds `201` with a pending booking, `amountCents` and a booking
 Only the attendee who made the booking can view, pay for or cancel it:
 
 ```bash
-curl -i http://localhost:3000/api/bookings/$REF -H 'x-user-id: ada'
+curl -i http://localhost:3000/api/bookings/$REF -H "authorization: Bearer $ATTENDEE_TOKEN"
+```
+
+List only the signed-in attendee's bookings:
+
+```bash
+curl -i http://localhost:3000/api/bookings \
+  -H "authorization: Bearer $ATTENDEE_TOKEN"
+```
+
+List only the signed-in organizer's events, including drafts and unpublished
+events:
+
+```bash
+curl -i http://localhost:3000/api/organizer/events \
+  -H "authorization: Bearer $ORGANIZER_TOKEN"
+```
+
+Update the details of an event you own. The request keeps existing ticket tiers
+and publication status:
+
+```bash
+curl -i -X PUT http://localhost:3000/api/events/$EVENT_ID \
+  -H 'content-type: application/json' -H "authorization: Bearer $ORGANIZER_TOKEN" \
+  -d '{"title":"Updated Lagos Tech Meetup","city":"Lagos","venue":"New Hall","startsAt":"2026-12-05T17:00:00Z"}'
 ```
 
 ## 5. Pay with the mock gateway
@@ -115,7 +162,7 @@ approved and `tok_declined` is declined.
 
 ```bash
 curl -i -X POST http://localhost:3000/api/bookings/$REF/pay \
-  -H 'content-type: application/json' -H 'x-user-id: ada' \
+  -H 'content-type: application/json' -H "authorization: Bearer $ATTENDEE_TOKEN" \
   -d '{"paymentToken":"tok_declined"}'
 ```
 
@@ -124,7 +171,7 @@ the attendee may retry:
 
 ```bash
 curl -i -X POST http://localhost:3000/api/bookings/$REF/pay \
-  -H 'content-type: application/json' -H 'x-user-id: ada' \
+  -H 'content-type: application/json' -H "authorization: Bearer $ATTENDEE_TOKEN" \
   -d '{"paymentToken":"tok_success"}'
 ```
 
@@ -137,7 +184,7 @@ Make a second booking, save its reference as `CANCEL_REF`, then cancel it:
 
 ```bash
 curl -i -X POST http://localhost:3000/api/bookings/$CANCEL_REF/cancel \
-  -H 'x-user-id: ada'
+  -H "authorization: Bearer $ATTENDEE_TOKEN"
 ```
 
 The response is `200` with `"status":"cancelled"` and the seats return to the

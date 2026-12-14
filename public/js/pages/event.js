@@ -1,10 +1,10 @@
 import {
   createBooking,
-  expireBooking,
   getEvent,
   pay,
 } from "../api.js";
 import { el, formatPrice } from "../ui.js";
+import { getSession } from "../session.js";
 
 function formatEventDate(value) {
   return new Date(value).toLocaleString("en-NG", {
@@ -81,27 +81,17 @@ export async function initializeEvent(root = document.querySelector("#event-page
   const content = root.querySelector("#event-content");
   const checkout = root.querySelector("#checkout-panel");
   const eventId = new URLSearchParams(window.location.search).get("id");
-  let countdownTimer;
 
-  function stopCountdown() {
-    if (countdownTimer !== undefined) {
-      window.clearInterval(countdownTimer);
-      countdownTimer = undefined;
-    }
-  }
-
-  async function renderCheckout(booking, eventDetails) {
-    stopCountdown();
+  function renderCheckout(booking, eventDetails) {
     checkout.hidden = false;
     checkout.replaceChildren(
       el("h2", {}, "Checkout"),
       el("p", {}, `You reserved ${booking.quantity} ticket${booking.quantity === 1 ? "" : "s"} for ${eventDetails.title}.`),
       el("p", { className: "event-price" }, `Total: ${formatPrice(booking.amountCents)}`),
-      el("p", { id: "hold-countdown", className: "countdown", role: "status", "aria-live": "polite" }),
+      el("p", { className: "status-message", role: "status" }, "Your booking is pending. Complete payment while it remains pending."),
       el("p", { id: "payment-status", className: "status-message", role: "status", "aria-live": "polite" }),
     );
 
-    const countdown = checkout.querySelector("#hold-countdown");
     const paymentStatus = checkout.querySelector("#payment-status");
     const paymentForm = el("form", { className: "payment-form" });
     const tokenId = "mock-payment-token";
@@ -126,57 +116,43 @@ export async function initializeEvent(root = document.querySelector("#event-page
       paymentStatus.textContent = "Processing mock payment…";
       try {
         const result = await pay(booking.reference, { paymentToken: token.value });
-        stopCountdown();
-        countdown.textContent = "Payment complete.";
         paymentStatus.textContent = `Payment confirmed. Booking reference: ${result.reference}`;
         token.disabled = true;
+        payButton.disabled = true;
       } catch (error) {
         paymentStatus.textContent = error.message;
-        if (error.code === "INVALID_TRANSITION") {
-          stopCountdown();
+        if (error.code === "INVALID_TRANSITION" || error.code === "UNAUTHENTICATED") {
           token.disabled = true;
+        } else {
+          payButton.disabled = false;
         }
-        payButton.disabled = false;
       }
     });
-
-    async function updateCountdown() {
-      const millisecondsLeft = Date.parse(booking.holdExpiresAt) - Date.now();
-      if (millisecondsLeft <= 0) {
-        stopCountdown();
-        try {
-          await expireBooking(booking.reference);
-          countdown.textContent = "The ticket hold expired. Please choose tickets again.";
-          token.disabled = true;
-          payButton.disabled = true;
-          eventDetails = await getEvent(eventDetails.id);
-          content.replaceChildren(...renderEvent(eventDetails));
-        } catch (error) {
-          countdown.textContent = error.message;
-        }
-        return;
-      }
-      const secondsLeft = Math.ceil(millisecondsLeft / 1000);
-      const minutes = Math.floor(secondsLeft / 60);
-      const seconds = String(secondsLeft % 60).padStart(2, "0");
-      countdown.textContent = `Seats held for ${minutes}:${seconds}`;
-    }
-
-    await updateCountdown();
-    if (Date.parse(booking.holdExpiresAt) > Date.now()) {
-      countdownTimer = window.setInterval(() => void updateCountdown(), 1000);
-    }
   }
 
   async function book(tier, quantity) {
+    const user = getSession()?.user;
+    if (!user) {
+      status.replaceChildren(
+        "Sign in as an attendee to reserve tickets. ",
+        el("a", {
+          href: `/login.html?returnTo=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`,
+        }, "Sign in or create an account"),
+      );
+      return;
+    }
+    if (user.role !== "attendee") {
+      status.textContent = "Only attendee accounts can reserve tickets.";
+      return;
+    }
     status.textContent = "Reserving tickets…";
     try {
       const booking = await createBooking({ tierId: tier.id, quantity });
       status.textContent = "";
-      await renderCheckout(booking, eventDetails);
+      renderCheckout(booking, eventDetails);
       const updatedEvent = await getEvent(eventDetails.id);
       content.replaceChildren(...renderEvent(updatedEvent));
-      status.textContent = "Tickets reserved. Complete checkout before the hold expires.";
+      status.textContent = "Tickets reserved. Complete checkout to confirm your booking.";
     } catch (error) {
       status.textContent = error.message || "Tickets could not be reserved.";
     }
@@ -211,7 +187,6 @@ export async function initializeEvent(root = document.querySelector("#event-page
     status.textContent = error.message || "Event could not be loaded.";
   }
 
-  window.addEventListener("beforeunload", stopCountdown, { once: true });
 }
 
 if (typeof document !== "undefined") {

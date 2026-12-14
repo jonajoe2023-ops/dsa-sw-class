@@ -142,6 +142,14 @@ export function createBookingService(repository, paymentGateway) {
       return bookingResponse(await getOwnedBooking(reference, attendeeId));
     },
 
+    async listForUser(userId) {
+      const attendeeId = requireUserId(userId);
+      const bookings = await repository.listBookings();
+      return bookings
+        .filter((booking) => booking.userId === attendeeId)
+        .map(bookingResponse);
+    },
+
     async pay(reference, input, userId) {
       const attendeeId = requireUserId(userId);
       requireObject(input, "payment");

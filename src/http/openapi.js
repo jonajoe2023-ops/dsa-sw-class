@@ -64,7 +64,7 @@ export const openApiDocument = {
   info: {
     title: "Event Ticketing Platform API",
     version: "1.0.0",
-    description: "Build 4 REST API. Data is held in memory and payments are simulated.",
+    description: "SQLite-backed ticketing API with Bearer authentication and simulated payments.",
   },
   servers: [{ url: "http://localhost:3000" }],
   paths: {
@@ -225,6 +225,21 @@ export const openApiDocument = {
           },
         },
       }),
+      put: operation("Update an event owned by the authenticated organizer", {
+        parameters: [eventId],
+        security: bearerSecurity,
+        body: "EventInput",
+        responses: {
+          "200": {
+            description: "Updated event details",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/Event" },
+              },
+            },
+          },
+        },
+      }),
     },
     "/api/events/{id}/tiers": {
       post: operation("Add a ticket tier", {
@@ -275,6 +290,21 @@ export const openApiDocument = {
         },
       }),
     },
+    "/api/organizer/events": {
+      get: operation("List events owned by the authenticated organizer, including drafts", {
+        security: bearerSecurity,
+        responses: {
+          "200": {
+            description: "Events owned by the organizer",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/OrganizerEventListResult" },
+              },
+            },
+          },
+        },
+      }),
+    },
     "/api/bookings": {
       post: operation("Book tickets from a tier", {
         security: bearerSecurity,
@@ -285,6 +315,19 @@ export const openApiDocument = {
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/Booking" },
+              },
+            },
+          },
+        },
+      }),
+      get: operation("List bookings owned by the authenticated attendee", {
+        security: bearerSecurity,
+        responses: {
+          "200": {
+            description: "Bookings owned by the attendee",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/BookingListResult" },
               },
             },
           },
@@ -478,6 +521,16 @@ export const openApiDocument = {
         },
         required: ["id", "title", "city", "venue", "startsAt", "status", "tiers"],
       },
+      OrganizerEventListResult: {
+        type: "object",
+        properties: {
+          events: {
+            type: "array",
+            items: { $ref: "#/components/schemas/Event" },
+          },
+        },
+        required: ["events"],
+      },
       Booking: {
         type: "object",
         properties: {
@@ -500,6 +553,16 @@ export const openApiDocument = {
           "amountCents",
           "status",
         ],
+      },
+      BookingListResult: {
+        type: "object",
+        properties: {
+          bookings: {
+            type: "array",
+            items: { $ref: "#/components/schemas/Booking" },
+          },
+        },
+        required: ["bookings"],
       },
     },
   },

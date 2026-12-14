@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Create and manage your events.">
+    <title>Organizer dashboard | Eventline</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <script type="module" src="/js/pages/organizer.js"></script>
+    <script type="module" src="/js/navigation.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">Eventline</a>
+      <nav aria-label="Main navigation">
+        <a href="/">Browse events</a>
+        <a href="/login.html">Sign in / Sign up</a>
+      </nav>
+    </header>
+    <main class="page-shell" id="organizer-page">
+      <section class="hero">
+        <p class="eyebrow">Organizer account</p>
+        <h1>Organizer dashboard</h1>
+        <p>Create events, add ticket tiers, update event details, and control publication.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="event-form-heading">
+        <h2 id="event-form-heading">Create an event</h2>
+        <form id="event-form" class="form-grid">
+          <input id="editing-event-id" name="eventId" type="hidden">
+          <div class="field">
+            <label for="event-title">Event title</label>
+            <input id="event-title" name="title" type="text" required>
+          </div>
+          <div class="field">
+            <label for="event-city">City</label>
+            <input id="event-city" name="city" type="text" required>
+          </div>
+          <div class="field">
+            <label for="event-venue">Venue</label>
+            <input id="event-venue" name="venue" type="text" required>
+          </div>
+          <div class="field">
+            <label for="event-starts-at">Date and time</label>
+            <input id="event-starts-at" name="startsAt" type="datetime-local" required>
+          </div>
+          <div class="filter-actions form-actions">
+            <button class="button button-primary" id="save-event" type="submit">Create draft event</button>
+            <button class="button button-secondary" id="cancel-edit" type="button" hidden>Cancel editing</button>
+          </div>
+        </form>
+        <p class="status-message" id="event-form-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <p class="status-message" id="organizer-status" role="status" aria-live="polite">Loading your events…</p>
+      <section class="organizer-event-list" id="organizer-events" aria-label="Your events"></section>
+    </main>
+    <footer class="site-footer">
+      <p>Organizer actions are checked by the server against your signed-in account.</p>
+    </footer>
+  </body>
+</html>
